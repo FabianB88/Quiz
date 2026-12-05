@@ -52,7 +52,8 @@ function tv(){
   const opgeslagen = store.get('sq-host');
   const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:60, stapel:100, v2:1, used:{}, log:[] };
   if (!S.v2) { S.dur = 60; S.v2 = 1; }
-  if (S.qn > 0 && !S.rondeAf) S.qn--;   // onafgemaakte ronde na verversen opnieuw spelen
+  if (S.qn > 0 && !S.rondeAf) S.qn--;
+  if (!S.qn) S.players = {};   // geen spel bezig: oude namen weg, open telefoons melden zich vanzelf weer   // onafgemaakte ronde na verversen opnieuw spelen
   const seq = {};
   let kaarten = {};
   const heeft = (id, e) => (effecten[id]||[]).includes(e);
@@ -160,7 +161,7 @@ function tv(){
     $('#len').onchange = e => { S.len = +e.target.value; save(); };
     $('#dur').onchange = e => { S.dur = +e.target.value; save(); };
     $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
-    $('#hoofd').onclick = () => { Snd.play('start'); volgende(); };
+    $('#hoofd').onclick = () => { if (!S.qn) for (const p of lijst()) if (!isOn(p.id)) delete S.players[p.id]; save(); Snd.play('start'); volgende(); };
     if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
       S.qn=0; S.used={}; S.rondeAf=true; for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
   }
