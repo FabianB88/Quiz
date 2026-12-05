@@ -421,7 +421,7 @@ function tv(){
       prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 2000, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
       prijs('Durfal', 'Meeste pittige vragen goed', 2000, p => p.pittig || null, (a,b)=>a>b),
       prijs('Saboteur', 'Meeste handicaps gegooid', 1500, p => p.gegooid || null, (a,b)=>a>b),
-      prijs('Pechvogel', 'Vaakst een handicap gekregen', 1500, p => p.geraakt || null, (a,b)=>a>b),
+      prijs('Pechvogel', 'Vaakst een handicap gekregen', 2500, p => p.geraakt || null, (a,b)=>a>b),
     ].filter(Boolean);
     if (!S.bonusKlaar) { for (const a of awards) for (const p of a.wie) S.players[p.id].pts += a.pts; S.bonusKlaar = true; save(); }
     const ps = lijst().sort((a,b)=>b.pts-a.pts);
