@@ -418,7 +418,7 @@ function tv(){
     const awards = [
       prijs('Meeste rad-winst', 'Vaakst als snelste goed', 3000, p => p.wins || null, (a,b)=>a>b),
       prijs('Kennisbank', 'Meeste vragen goed', 2500, p => p.goed || null, (a,b)=>a>b),
-      prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 2000, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
+      prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 750, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
       prijs('Durfal', 'Meeste pittige vragen goed', 2000, p => p.pittig || null, (a,b)=>a>b),
       prijs('Saboteur', 'Meeste handicaps gegooid', 1500, p => p.gegooid || null, (a,b)=>a>b),
       prijs('Pechvogel', 'Vaakst een handicap gekregen', 2500, p => p.geraakt || null, (a,b)=>a>b),
@@ -428,12 +428,17 @@ function tv(){
     scherm(`<div class="aankondig"><h2>Bonuspunten!</h2>
       <div class="uitslag" style="width:min(820px,100%)">${awards.map((a,k)=>`<div class="rij pop" style="animation-delay:${k*1.2}s;animation-fill-mode:backwards"><span style="flex:1"><b style="color:var(--goud)">${esc(a.titel)}</b><br><span style="font-size:.75em;opacity:.8">${esc(a.uitleg)}${a.titel==='Snelste vinger'?` (${(a.best/1000).toFixed(2)} s)`:''}</span></span>${a.wie.map(p=>esc(p.name)).join(' & ')}<span class="plus">+${a.pts}</span></div>`).join('')}</div>
       <div id="eindstand" class="hidden" style="width:min(820px,100%)"><h2 style="font-size:clamp(36px,4vw,64px)">Eindstand</h2>
-      <div class="uitslag">${ps.map((p,k)=>`<div class="rij"><span class="pos">${k+1}</span>${esc(p.name)}<span class="t">${p.wins}× rad</span><span class="plus">${p.pts}</span></div>`).join('')}</div>
-      ${ps[0] ? `<p style="font-size:26px"><b>${esc(ps[0].name)}</b> is de Sinterquiz-kampioen!</p>`:''}</div></div>`,
+      <div class="pod">${[1,0,2].map(k => ps[k] ? `<div class="pk p${k+1}"><div class="pav" style="background:${ps[k].kleur}">${k===0?MIJTER:''}<span>${esc(ps[k].name[0]||'?')}</span></div>
+        <div class="pnm">${esc(ps[k].name)}</div><div class="ppt">${ps[k].pts}</div><div class="pblok"><span>${k+1}</span></div></div>` : '').join('')}</div>
+      ${ps.length>3 ? `<div class="uitslag">${ps.slice(3).map((p,k)=>`<div class="rij"><span class="pos">${k+4}</span>${esc(p.name)}<span class="t">${p.wins}× rad</span><span class="plus">${p.pts}</span></div>`).join('')}</div>`:''}
+      ${ps[0] ? `<p style="font-size:28px"><b style="color:var(--goud)">${esc(ps[0].name)}</b> is de Sinterquiz-kampioen!</p>`:''}</div></div>`,
       `<button class="btn rood" id="hoofd">Toon eindstand</button>`);
     awards.forEach((a,k) => setTimeout(() => Snd.play('powerup'), k*1200 + 200));
     $('#hoofd').onclick = () => {
       $('#eindstand').classList.remove('hidden'); $('#eindstand').scrollIntoView({ behavior:'smooth' }); Snd.play('eind');
+      const kl = ['#c8102e','#f2b632','#2e9e5b','#2f6fd6','#fff4e0'];
+      for (let i=0;i<120;i++) { const c = document.createElement('i'); c.className = 'confetti'; c.style.left = Math.random()*100+'vw'; c.style.background = kl[i%5];
+        c.style.animationDelay = (Math.random()*2.5)+'s'; c.style.animationDuration = (3+Math.random()*3)+'s'; document.body.appendChild(c); }
       bcast(p => ({ t:'einde', pos: ps.findIndex(x=>x.id===p.id)+1, pts:S.players[p.id].pts, kampioen: ps[0] && ps[0].name,
         bonus: awards.filter(a=>a.wie.some(w=>w.id===p.id)).map(a=>a.titel+' +'+a.pts) }));
       const h = $('#hoofd'); h.textContent = 'Terug naar start'; h.onclick = () => { fase = 'lobby'; render(); };
