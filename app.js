@@ -330,7 +330,7 @@ function tv(){
     const rij = eligible.map(id => ({ id, p:S.players[id], a:cur.ans[id] }));
     const goed = rij.filter(r => r.a && r.a.i === cur.goed).sort((x,y)=>x.a.ms-y.a.ms);
     const fout = rij.filter(r => !r.a || r.a.i !== cur.goed);
-    goed.forEach(r => { r.p.goed = (r.p.goed||0) + 1; r.p.snel = Math.min(r.p.snel||1e9, r.a.ms); });
+    goed.forEach(r => { r.p.goed = (r.p.goed||0) + 1; if (cur.pittig) r.p.pittig = (r.p.pittig||0) + 1; r.p.snel = Math.min(r.p.snel||1e9, r.a.ms); });
     goed.forEach((r,k) => { r.plus = Math.round((500 + 500*Math.max(0,1-r.a.ms/dur) + (k===0?200:0)) * mult / 10) * 10; r.p.pts += r.plus; });
     const winnaar = goed[0] || null, tweede = goed[1] || null;
     S.rondeAf = true;
@@ -416,11 +416,12 @@ function tv(){
       return { titel, uitleg, pts, wie, best };
     };
     const awards = [
-      prijs('Meeste rad-winst', 'Vaakst als snelste goed', 1000, p => p.wins || null, (a,b)=>a>b),
-      prijs('Kennisbank', 'Meeste vragen goed', 750, p => p.goed || null, (a,b)=>a>b),
-      prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 500, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
-      prijs('Saboteur', 'Meeste handicaps gegooid', 300, p => p.gegooid || null, (a,b)=>a>b),
-      prijs('Pechvogel', 'Vaakst een handicap gekregen', 300, p => p.geraakt || null, (a,b)=>a>b),
+      prijs('Meeste rad-winst', 'Vaakst als snelste goed', 3000, p => p.wins || null, (a,b)=>a>b),
+      prijs('Kennisbank', 'Meeste vragen goed', 2500, p => p.goed || null, (a,b)=>a>b),
+      prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 2000, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
+      prijs('Durfal', 'Meeste pittige vragen goed', 2000, p => p.pittig || null, (a,b)=>a>b),
+      prijs('Saboteur', 'Meeste handicaps gegooid', 1500, p => p.gegooid || null, (a,b)=>a>b),
+      prijs('Pechvogel', 'Vaakst een handicap gekregen', 1500, p => p.geraakt || null, (a,b)=>a>b),
     ].filter(Boolean);
     if (!S.bonusKlaar) { for (const a of awards) for (const p of a.wie) S.players[p.id].pts += a.pts; S.bonusKlaar = true; save(); }
     const ps = lijst().sort((a,b)=>b.pts-a.pts);
