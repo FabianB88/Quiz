@@ -50,7 +50,10 @@ if (params.get('c')) speler(params.get('c').toUpperCase()); else tv();
 // =====================================================================
 function tv(){
   const opgeslagen = store.get('sq-host');
-  const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:20, stapel:100, used:{}, log:[] };
+  const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:35, stapel:100, used:{}, log:[] };
+  if (!S.dur || S.dur < 30) S.dur = 35;
+  if (S.qn > 0 && !S.rondeAf) S.qn--;   // onafgemaakte ronde na verversen opnieuw spelen
+  const seq = {};
   let kaarten = {};
   const heeft = (id, e) => (effecten[id]||[]).includes(e);
   const effNaam = e => (HANDICAPS[e]||POWERUPS[e])[0];
@@ -60,16 +63,23 @@ function tv(){
   const lijst = () => Object.entries(S.players).map(([id,p]) => ({id,...p}));
   const online = () => lijst().filter(p => conns[p.id] && conns[p.id].open);
 
-  function send(id, msg){ laatste[id] = msg; const c = conns[id]; if (c && c.open) try { c.send(msg); } catch(e){} }
+  function send(id, msg){ msg.n = (seq[id] = (seq[id]||0) + 1); laatste[id] = msg; const c = conns[id]; if (c && c.open) try { c.send(msg); } catch(e){} }
   function bcast(fn){ for (const p of lijst()) { const m = fn(p); if (m) send(p.id, m); } }
   function lobbyMsg(){ return { t:'lobby', namen: lijst().map(p=>p.name) }; }
 
   function maakCode(){ const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let c=''; for(let i=0;i<4;i++) c+=L[Math.floor(Math.random()*L.length)]; return c; }
+  let pogingen = 0;
   function verbind(){
     if (!S.code) S.code = maakCode();
     peer = new Peer(PREFIX + S.code);
     peer.on('open', () => { save(); render(); });
-    peer.on('error', e => { if (e.type === 'unavailable-id') { S.code = maakCode(); peer.destroy(); verbind(); } else console.warn(e); });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id') {
+        peer.destroy();
+        // Na verversen houdt de server de oude code nog even vast: zelfde code opnieuw proberen, zodat telefoons terugkomen
+        if (Object.keys(S.players).length && pogingen++ < 15) setTimeout(verbind, 2000); else { S.code = maakCode(); verbind(); }
+      } else console.warn(e);
+    });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch(e){} });
     peer.on('connection', conn => {
       conn.on('data', d => ontvang(conn, d));
@@ -85,11 +95,12 @@ function tv(){
       if (nieuw) S.players[id] = { name, kleur: KLEUR[Object.keys(S.players).length % KLEUR.length], pts:0, wins:0, kados:0 };
       else S.players[id].name = name;
       conns[id] = conn; save(); Snd.play('join');
-      conn.send({ t:'welkom', kleur:S.players[id].kleur, name });
-      if (fase === 'lobby') { bcast(lobbyMsg); render(); } else { if (laatste[id]) conn.send(laatste[id]); zij(); }
+      conn.send({ t:'welkom', kleur:S.players[id].kleur, name, bezig: fase !== 'lobby' });
+      if (fase === 'lobby') { bcast(lobbyMsg); render(); } else { if (laatste[id]) conn.send(laatste[id]); else send(id, { t:'wacht', tekst:'Je bent er weer bij! De volgende ronde komt eraan.' }); zij(); }
       return;
     }
     const id = Object.keys(conns).find(k => conns[k] === conn); if (!id) return;
+    if (d.t === 'sync') { const l = laatste[id]; if (l && l.n !== d.n) conn.send(l); else conn.send({ t:'pong' }); return; }
     if (d.t === 'kaart' && fase === 'sabotage' && kaarten[id] && !kaarten[id].klaar) { kaartKeus(id, d.keus, d.doel); return; }
     if (d.t === 'stem' && fase === 'stem' && eligible.includes(id) && cats.includes(d.cat)) {
       stemmen[id] = d.cat; Snd.play('klik'); toonStemmen();
@@ -118,7 +129,7 @@ function tv(){
       return `<div class="speler ${ans||stemde?'ok':''} ${uit?'weg':''}"><span class="av" style="background:${p.kleur}">${esc(p.name[0]||'?')}</span>
         <span class="nm">${esc(p.name)} ${on?'':'<span class="stip uit" title="offline"></span>'}<br><span class="kd">${p.wins}× gewonnen</span>
         ${(e||[]).map(x=>`<br><span class="eff ${POWERUPS[x]?'pu':''}">${esc(effNaam(x))}</span>`).join('')}</span>
-        <span class="pt">${p.pts}</span></div>`;
+        <span class="pt">${p.pts}</span>${fase==='lobby'?`<button class="btn licht" data-weg="${esc(p.id)}" title="Verwijder" style="min-height:36px;padding:4px 12px">×</button>`:''}</div>`;
     }).join('') : '<p class="hint">Nog niemand binnen</p>');
   }
   function zij(){ const z = $('.zij'); if (z) z.innerHTML = zijHTML(); }
@@ -138,18 +149,18 @@ function tv(){
       </div><div class="qr" id="qr"></div></div>
       <div class="instel">
         <label>Vragen <select id="len">${[12,16,20,25,30].map(n=>`<option ${n==S.len?'selected':''}>${n}</option>`).join('')}</select></label>
-        <label>Seconden <select id="dur">${[15,20,25,30].map(n=>`<option ${n==S.dur?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>Seconden <select id="dur">${[25,30,35,40,50,60].map(n=>`<option ${n==S.dur?'selected':''}>${n}</option>`).join('')}</select></label>
         <label>Kado's op de stapel <input id="stapel" type="number" min="0" value="${S.stapel}" style="width:100px;padding:6px;border-width:2px"></label>
       </div>
       <p class="hint">Iedereen stemt eerst op een categorie, daarna beantwoordt iedereen de vraag. Goed gaat voor snel. De snelste goede draait aan het rad, en soms krijgt nummer 2 een superboost. Wie achter staat krijgt powerups, de koploper handicaps. Spatiebalk = volgende stap.</p>`,
-      `<button class="btn rood" id="hoofd">${bezig ? `Verder spelen (vraag ${S.qn+1})` : 'Start het spel'}</button>${bezig?'<button class="btn licht" id="reset">Nieuw spel</button>':''}`);
+      `<button class="btn rood" id="hoofd">${bezig ? `Verder spelen (vraag ${S.qn+1})` : 'Start het spel'}</button>${bezig || lijst().length ? '<button class="btn licht" id="reset">Nieuw spel</button>' : ''}`);
     if (S.code) qr(joinUrl(), $('#qr'));
     $('#len').onchange = e => { S.len = +e.target.value; save(); };
     $('#dur').onchange = e => { S.dur = +e.target.value; save(); };
     $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
     $('#hoofd').onclick = () => { Snd.play('start'); volgende(); };
     if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
-      S.qn=0; S.used={}; S.stapel=100; for (const p of lijst()) Object.assign(S.players[p.id],{pts:0,wins:0,kados:0}); save(); render(); };
+      S.qn=0; S.used={}; S.rondeAf=true; for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
   }
 
   // ---------- Rondes ----------
@@ -157,7 +168,7 @@ function tv(){
   function volgende(){
     clearInterval(timer);
     if (S.qn >= S.len) return einde();
-    S.qn++; save(); cur = null; effecten = {}; stemmen = {};
+    S.qn++; S.rondeAf = false; save(); cur = null; effecten = {}; stemmen = {};
     const ps = online().length ? online() : lijst();
     const wins = ps.map(p=>p.wins), minW = Math.min(...wins), maxW = Math.max(...wins);
     const underdog = S.qn > 3 && S.qn % 4 === 0 && minW < maxW && ps.length >= 3;
@@ -315,6 +326,7 @@ function tv(){
     const fout = rij.filter(r => !r.a || r.a.i !== cur.goed);
     goed.forEach((r,k) => { r.plus = Math.round((500 + 500*Math.max(0,1-r.a.ms/dur) + (k===0?200:0)) * mult / 10) * 10; r.p.pts += r.plus; });
     const winnaar = goed[0] || null, tweede = goed[1] || null;
+    S.rondeAf = true;
     const boost = !!(tweede && Math.random() < .3 + .08*f);
     uitslagData = { winnaar, tweede, boost };
     save();
@@ -400,6 +412,11 @@ function tv(){
 
   document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); const h = $('#hoofd'); if (h) h.click(); } });
   document.addEventListener('click', () => Snd.init(), { once:true });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-weg]'); if (!b || fase !== 'lobby') return;
+    const id = b.dataset.weg; try { conns[id] && conns[id].send({ t:'reset' }); } catch(x){}
+    delete S.players[id]; delete laatste[id]; save(); bcast(lobbyMsg); render();
+  });
   render(); verbind();
 }
 
@@ -408,6 +425,7 @@ function tv(){
 // =====================================================================
 function speler(code){
   let pid = store.get('sq-pid'); if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('sq-pid', pid); }
+  let lastN = 0, lastSeen = Date.now(), ooitBinnen = false, herverbinden = false;
   let naam = store.get('sq-naam') || '', peer = null, conn = null, kleur = '#c8102e', vraagNu = null, gekozen = null, husselT = null, wachtTekst = '';
   const wrap = h => { app.innerHTML = `<div class="tel">${MIJTER.replace('class="mijter"','class="mijter" style="align-self:center;width:56px"')}<h1>Sinterquiz</h1>${h}</div>`; };
   const effLabel = es => (es||[]).map(e => `<span class="label ${HANDICAPS[e]?'h':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}: ${esc((HANDICAPS[e]||POWERUPS[e])[1])}</span>`).join('');
@@ -418,23 +436,40 @@ function speler(code){
     wrap(`<div class="kaart"><label>Spelcode<input id="code" value="${esc(code)}" maxlength="4" autocapitalize="characters"></label>
       <label>Je naam<input id="naam" value="${esc(naam)}" maxlength="18" placeholder="Bijvoorbeeld Oma Truus"></label>
       ${fout?`<p style="color:#ffb3b3">${esc(fout)}</p>`:''}<button class="btn rood" id="go">Doe mee</button></div>`);
-    $('#go').onclick = () => { Snd.init(); naam = $('#naam').value.trim(); code = $('#code').value.trim().toUpperCase(); if (!naam) return $('#naam').focus(); store.set('sq-naam', naam); verbind(); wrap('<div class="kaart mijnstatus">Verbinden...</div>'); };
+    $('#go').onclick = () => { Snd.init(); waak(); naam = $('#naam').value.trim(); code = $('#code').value.trim().toUpperCase(); if (!naam) return $('#naam').focus(); store.set('sq-naam', naam); verbind(); wrap('<div class="kaart mijnstatus">Verbinden...</div>'); };
   }
   function verbind(){
+    if (herverbinden) return; herverbinden = true; setTimeout(() => herverbinden = false, 4000);
     if (peer) try { peer.destroy(); } catch(e){}
-    peer = new Peer();
-    peer.on('open', () => {
-      conn = peer.connect(PREFIX + code, { reliable:true });
-      conn.on('open', () => conn.send({ t:'join', id:pid, name:naam }));
-      conn.on('data', ontvang);
-      conn.on('close', () => wrap(`<div class="kaart mijnstatus">Verbinding weg.<br><button class="btn" id="opnieuw">Opnieuw verbinden</button></div>`) || ($('#opnieuw').onclick = verbind));
+    lastSeen = Date.now();
+    const p = peer = new Peer();
+    p.on('open', () => {
+      const c = conn = p.connect(PREFIX + code, { reliable:true, serialization:'json' });
+      c.on('open', () => { lastN = 0; c.send({ t:'join', id:pid, name:naam }); });
+      c.on('data', ontvang);
+      c.on('close', () => { if (conn === c) { wrap('<div class="kaart mijnstatus">Verbinding herstellen...</div>'); setTimeout(verbind, 1500); } });
     });
-    peer.on('error', e => joinScherm(e.type === 'peer-unavailable' ? 'Spel niet gevonden. Klopt de code en staat de TV aan?' : 'Verbinden lukt niet: ' + e.type));
+    p.on('error', e => {
+      if (p !== peer) return;
+      if (ooitBinnen) { wrap('<div class="kaart mijnstatus">Verbinding herstellen...<p class="hint">Staat de TV nog aan?</p></div>'); setTimeout(verbind, 3000); }
+      else joinScherm(e.type === 'peer-unavailable' ? 'Spel niet gevonden. Klopt de code en staat de TV aan?' : 'Verbinden lukt niet: ' + e.type);
+    });
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && naam && (!conn || !conn.open)) verbind(); });
+  setInterval(() => {
+    if (!ooitBinnen) return;
+    if (conn && conn.open) try { conn.send({ t:'sync', n:lastN }); } catch(e){}
+    if (Date.now() - lastSeen > 6000) verbind();
+  }, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && naam && ooitBinnen && (!conn || !conn.open || Date.now() - lastSeen > 4000)) verbind(); waak(); });
+  let lock = null; async function waak(){ try { if (!lock && navigator.wakeLock && !document.hidden) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch(e){} }
 
   function ontvang(d){
     if (!d || typeof d !== 'object') return;
+    lastSeen = Date.now();
+    if (d.t === 'pong') return;
+    if (d.t === 'reset') { ooitBinnen = false; const c = conn; conn = null; try { c.close(); } catch(e){} joinScherm('Er is een nieuw spel gestart. Doe opnieuw mee.'); return; }
+    if (d.n) { if (d.n === lastN) return; lastN = d.n; }
+    if (d.t === 'welkom') { ooitBinnen = true; waak(); if (d.bezig) { kleur = d.kleur; wrap('<div class="kaart mijnstatus">Je bent er weer bij!<br>Even wachten...</div>'); return; } }
     if (d.t === 'welkom') { kleur = d.kleur; }
     if (d.t !== 'vraag' && d.t !== 'binnen') verlaat();
     if (d.t === 'welkom' || d.t === 'lobby') wrap(`<div class="kaart mijnstatus"><span class="groot" style="color:${esc(kleur)}">${esc(naam)}</span>Je doet mee! Wacht tot het spel begint.${d.namen?`<p class="hint">${d.namen.map(esc).join(' · ')}</p>`:''}</div>`);
@@ -454,6 +489,7 @@ function speler(code){
       document.querySelectorAll('.knop').forEach(b => b.onclick = () => { conn.send({ t:'stem', cat:b.dataset.c }); Snd.play('klik'); document.querySelectorAll('.knop').forEach(x=>{ x.disabled = true; }); b.classList.add('gekozen'); });
     }
     if (d.t === 'vraag') vraag(d);
+    if (d.t === 'binnen' && !$('.knop')) { wrap(`<div class="kaart mijnstatus">Je antwoord is binnen (${(d.ms/1000).toFixed(2)} s). Wacht op de uitslag.</div>`); return; }
     if (d.t === 'binnen') { verlaat(); const k = document.querySelectorAll('.knop'); k.forEach((x,i)=>{ x.disabled = true; if (i===gekozen) x.classList.add('gekozen'); }); const s = $('#stat'); if (s) s.innerHTML = `Antwoord binnen in <b>${(d.ms/1000).toFixed(2)} s</b>`; }
     if (d.t === 'uitslag') {
       Snd.play(d.kijker ? 'klik' : d.goed ? 'goed' : 'fout');
