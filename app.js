@@ -9,7 +9,7 @@ const PREFIX = 'sinterquiz-fb88-';
 const KLEUR = ['#c8102e','#e08a1e','#2e9e5b','#2f6fd6','#8e44ad','#d6336c','#138d90','#7a5c2e'];
 const LET = ['A','B','C','D'];
 const MIJTER = '<svg class="mijter" viewBox="-34 -14 68 80"><path d="M-28 52c0-30 10-52 28-62 18 10 28 32 28 62z" fill="#c8102e" stroke="#f2b632" stroke-width="3"/><path d="M-28 52h56v10h-56z" fill="#f2b632"/><path d="M-3 6h6v34h-6zM-11 16h22v6h-22z" fill="#f2b632"/></svg>';
-const HANDICAPS = {ijs:['Bevroren','Tik je scherm eerst 7 keer los'], noten:['Pepernotenregen','Veeg eerst alle pepernoten weg'], hussel:['Husselpiet','Je knoppen wisselen steeds van plek'], traag:['Roetvertraging','Je knoppen werken pas na 4 seconden']};
+const HANDICAPS = {ijs:['Bevroren','Tik je scherm eerst 7 keer los'], noten:['Pepernotenregen','Veeg eerst alle pepernoten weg'], hussel:['Husselpiet','Je knoppen wisselen steeds van plek'], traag:['Roetvertraging','Je knoppen werken pas na 4 seconden'], letters:['Gatenkaas','De helft van de letters is weg'], spiegel:['Spiegelpiet','Je antwoorden staan in spiegelschrift']};
 const POWERUPS = {p5050:['50/50','Twee foute antwoorden verdwijnen'], voorsprong:['Voorsprong','Je krijgt 2 seconden cadeau'], dubbel:['Dubbel rad','Win je, dan draai je twee keer']};
 
 // ---------- Geluid ----------
@@ -51,6 +51,9 @@ if (params.get('c')) speler(params.get('c').toUpperCase()); else tv();
 function tv(){
   const opgeslagen = store.get('sq-host');
   const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:20, stapel:100, used:{}, log:[] };
+  let kaarten = {};
+  const heeft = (id, e) => (effecten[id]||[]).includes(e);
+  const effNaam = e => (HANDICAPS[e]||POWERUPS[e])[0];
   let peer = null, fase = 'lobby', cur = null, timer = null, stemmen = {}, cats = [], effecten = {}, eligible = [], rot = 0, uitslagData = null;
   const conns = {}, laatste = {};
   const save = () => store.set('sq-host', S);
@@ -87,13 +90,14 @@ function tv(){
       return;
     }
     const id = Object.keys(conns).find(k => conns[k] === conn); if (!id) return;
+    if (d.t === 'kaart' && fase === 'sabotage' && kaarten[id] && !kaarten[id].klaar) { kaartKeus(id, d.keus, d.doel); return; }
     if (d.t === 'stem' && fase === 'stem' && eligible.includes(id) && cats.includes(d.cat)) {
       stemmen[id] = d.cat; Snd.play('klik'); toonStemmen();
       if (eligible.every(e => stemmen[e] || !(conns[e] && conns[e].open))) eindStem();
     }
     if (d.t === 'antw' && fase === 'vraag' && cur && d.qid === cur.qid && eligible.includes(id) && !cur.ans[id]) {
       let ms = performance.now() - cur.openAt;
-      if (effecten[id] === 'voorsprong') ms = Math.max(0, ms - 2000);
+      if (heeft(id,'voorsprong')) ms = Math.max(0, ms - 2000);
       cur.ans[id] = { i: Number(d.i), ms };
       send(id, { t:'binnen', ms });
       Snd.play('binnen'); zij();
@@ -109,11 +113,11 @@ function tv(){
   function zijHTML(){
     const ps = lijst().sort((a,b)=>b.pts-a.pts);
     return `<h3>Stand</h3>` + (ps.length ? ps.map(p => {
-      const on = conns[p.id] && conns[p.id].open, e = effecten[p.id], ans = cur && cur.ans[p.id] && fase==='vraag', stemde = fase==='stem' && stemmen[p.id];
+      const on = conns[p.id] && conns[p.id].open, e = effecten[p.id], ans = cur && cur.ans[p.id] && fase==='vraag', stemde = (fase==='stem' && stemmen[p.id]) || (fase==='sabotage' && kaarten[p.id] && kaarten[p.id].klaar);
       const uit = (fase==='vraag'||fase==='stem') && !eligible.includes(p.id);
       return `<div class="speler ${ans||stemde?'ok':''} ${uit?'weg':''}"><span class="av" style="background:${p.kleur}">${esc(p.name[0]||'?')}</span>
         <span class="nm">${esc(p.name)} ${on?'':'<span class="stip uit" title="offline"></span>'}<br><span class="kd">${p.wins}× gewonnen</span>
-        ${e ? `<br><span class="eff ${POWERUPS[e]?'pu':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}</span>`:''}</span>
+        ${(e||[]).map(x=>`<br><span class="eff ${POWERUPS[x]?'pu':''}">${esc(effNaam(x))}</span>`).join('')}</span>
         <span class="pt">${p.pts}</span></div>`;
     }).join('') : '<p class="hint">Nog niemand binnen</p>');
   }
@@ -158,24 +162,17 @@ function tv(){
     const wins = ps.map(p=>p.wins), minW = Math.min(...wins), maxW = Math.max(...wins);
     const underdog = S.qn > 3 && S.qn % 4 === 0 && minW < maxW && ps.length >= 3;
     eligible = underdog ? ps.filter(p=>p.wins===minW).map(p=>p.id) : ps.map(p=>p.id);
-    const meldingen = [];
-    if (!underdog && S.qn >= 3 && ps.length >= 3) {
-      const ord = ps.slice().sort((a,b)=>b.pts-a.pts);
-      if (ord[0].pts > ord[1].pts) { const h = rnd(Object.keys(HANDICAPS)); effecten[ord[0].id] = h; meldingen.push(`<div class="effect">Handicap voor <b>${esc(ord[0].name)}</b>: ${esc(HANDICAPS[h][0])}</div>`); }
-      const laag = ord.filter(p => p.pts < ord[0].pts).slice(-2);
-      for (const p of laag) { const u = rnd(Object.keys(POWERUPS)); effecten[p.id] = u; meldingen.push(`<div class="effect">Powerup voor <b>${esc(p.name)}</b>: ${esc(POWERUPS[u][0])}</div>`); }
-    }
+    S.underdog = underdog;
     fase = 'aankondig';
     const f = faseNr();
     scherm(`<div class="aankondig pop"><p class="cat">Vraag ${S.qn} van ${S.len} · ${esc(FASE_NAMEN[f])}</p>
       <h2>${underdog ? 'Underdog-ronde!' : f===3 ? 'Finale-vraag!' : 'Nieuwe ronde'}</h2>
       ${underdog ? `<p style="font-size:24px">Alleen ${eligible.map(id=>esc(S.players[id].name)).join(', ')} spelen mee. De rest kijkt toe.</p>`:''}
       ${f>=2 ? `<p style="font-size:22px">Punten tellen ${f===3?'dubbel':'1,5 keer'}, de prijzen worden groter.</p>`:''}
-      <div class="effecten">${meldingen.join('')}</div></div>`, `<button class="btn" id="hoofd">Kies categorie</button>`);
-    bcast(p => ({ t:'wacht', tekst: underdog && !eligible.includes(p.id) ? 'Underdog-ronde: jij kijkt deze keer toe.' : 'Nieuwe ronde!', eff: effecten[p.id] || null }));
-    if (meldingen.length) setTimeout(()=>Snd.play(Object.values(effecten).some(e=>HANDICAPS[e])?'handicap':'powerup'), 300);
+</div>`, `<button class="btn" id="hoofd">Kies categorie</button>`);
+    bcast(p => ({ t:'wacht', tekst: underdog && !eligible.includes(p.id) ? 'Underdog-ronde: jij kijkt deze keer toe.' : 'Nieuwe ronde!' }));
     $('#hoofd').onclick = stem;
-    setTimeout(() => { if (fase === 'aankondig') stem(); }, meldingen.length || underdog ? 7000 : 3500);
+    setTimeout(() => { if (fase === 'aankondig') stem(); }, underdog ? 6000 : 3000);
   }
 
   function beschikbaar(){
@@ -202,7 +199,51 @@ function tv(){
     fase = 'gekozen';
     document.querySelectorAll('.optie').forEach((el,i)=>el.classList.add(cats[i]===keus?'goed':'fout'));
     Snd.play('goed');
-    setTimeout(() => vraag(keus), 1600);
+    setTimeout(() => sabotage(keus), 1600);
+  }
+
+  // Kaarten: wie achter staat kiest een powerup voor zichzelf of gooit een handicap naar een ander
+  let sabCat = null;
+  function sabotage(cat){
+    effecten = {}; kaarten = {}; sabCat = cat;
+    const ps = eligible.map(id => ({ id, ...S.players[id] })).filter(p => conns[p.id] && conns[p.id].open);
+    if (S.underdog || S.qn < 2 || ps.length < 2) return vraag(cat);
+    const ord = ps.slice().sort((a,b)=>b.pts-a.pts);
+    const krijgers = ord.filter(p => p.pts < ord[0].pts).slice(-2);
+    if (!krijgers.length) return vraag(cat);
+    fase = 'sabotage';
+    for (const p of krijgers) {
+      kaarten[p.id] = { pu: rnd(Object.keys(POWERUPS)), hc: rnd(Object.keys(HANDICAPS)), klaar:false };
+      send(p.id, { t:'kaart', pu:kaarten[p.id].pu, hc:kaarten[p.id].hc, doelen: ps.filter(x=>x.id!==p.id).map(x=>({ id:x.id, name:x.name })) });
+    }
+    bcast(p => kaarten[p.id] ? null : { t:'wacht', tekst:'Spanning! Er worden kaarten gespeeld...' });
+    scherm(`<p class="cat">Categorie: ${esc(cat)}</p><div class="vraag">Kaarten op tafel!</div>
+      <p style="font-size:24px">${krijgers.map(p=>esc(p.name)).join(' en ')} ${krijgers.length>1?'kiezen':'kiest'}: een powerup voor zichzelf, of een handicap naar iemand anders gooien.</p>
+      <div class="effecten" id="gespeeld"></div><div class="balk"><i id="balk"></i></div>`, `<button class="btn" id="hoofd">Door naar de vraag</button>`);
+    $('#hoofd').onclick = () => eindSabotage();
+    Snd.play('stem');
+    aftellen(15, () => eindSabotage());
+  }
+  function kaartKeus(id, keus, doel){
+    const k = kaarten[id]; k.klaar = true;
+    const naam = S.players[id].name; let html;
+    if (keus === 'hc' && S.players[doel] && doel !== id && eligible.includes(doel)) {
+      (effecten[doel] = effecten[doel] || []).push(k.hc);
+      html = `<div class="effect pop"><b>${esc(naam)}</b> gooit <b>${esc(effNaam(k.hc))}</b> naar <b>${esc(S.players[doel].name)}</b>!</div>`;
+      Snd.play('handicap');
+    } else {
+      (effecten[id] = effecten[id] || []).push(k.pu);
+      html = `<div class="effect pop"><b>${esc(naam)}</b> neemt <b>${esc(effNaam(k.pu))}</b></div>`;
+      Snd.play('powerup');
+    }
+    const g = $('#gespeeld'); if (g) g.insertAdjacentHTML('beforeend', html);
+    zij();
+    if (fase === 'sabotage' && Object.values(kaarten).every(x=>x.klaar)) { clearInterval(timer); setTimeout(eindSabotage, 2500); }
+  }
+  function eindSabotage(){
+    if (fase !== 'sabotage') return; clearInterval(timer);
+    for (const id in kaarten) if (!kaarten[id].klaar) { kaartKeus(id, 'pu'); send(id, { t:'wacht', tekst:'Te laat! Je kreeg automatisch je powerup.' }); }
+    fase = 'na-sabotage'; setTimeout(() => vraag(sabCat), 1500);
   }
 
   function vraag(cat){
@@ -234,13 +275,13 @@ function tv(){
     const dur = S.dur + (cur.muziek ? 5 : 0);
     scherm(`<p class="cat">${esc(cur.cat)}${cur.pittig?' · <span style="color:#fff;background:var(--rood);padding:2px 10px;border-radius:99px">Pittig: 1,5× punten</span>':''}</p>
       <div class="vraag">${esc(cur.tekst)}</div>
-      <div class="opties">${cur.opts.map((o,i)=>`<div class="optie c${i}"><span class="l">${LET[i]}</span>${esc(o)}</div>`).join('')}</div>
+      <div class="opties">${cur.opts.map((o,i)=>`<div class="optie c${i}"><span class="l">${LET[i]}</span><span style="opacity:.7">Kijk op je telefoon</span></div>`).join('')}</div>
       <div class="balk"><i id="balk"></i></div>`, `<button class="btn licht" id="hoofd">Nu onthullen</button>`);
     $('#hoofd').onclick = onthul;
     bcast(p => {
       if (!eligible.includes(p.id)) return { t:'wacht', tekst:'Je kijkt deze vraag toe.' };
-      const m = { t:'vraag', qid:cur.qid, tekst:cur.tekst, opts:cur.opts, dur, eff: effecten[p.id]||null };
-      if (effecten[p.id]==='p5050') m.weg = shuffle([0,1,2,3].filter(i=>i!==cur.goed)).slice(0,2);
+      const m = { t:'vraag', qid:cur.qid, tekst:cur.tekst, opts:cur.opts, dur, eff: effecten[p.id]||[] };
+      if (heeft(p.id,'p5050')) m.weg = shuffle([0,1,2,3].filter(i=>i!==cur.goed)).slice(0,2);
       return m;
     });
     Snd.play('start'); aftellen(dur, onthul, true);
@@ -284,7 +325,7 @@ function tv(){
       ${fout.map(r=>`<div class="rij mis"><span class="pos">×</span>${esc(r.p.name)}<span class="t">${r.a ? 'fout' : 'te laat'}</span><span class="plus"></span></div>`).join('')}</div>
       ${!winnaar ? '<div class="vraag" style="color:var(--goud)">Niemand had het goed. Sint houdt de kado\'s nog even vast.</div>':''}`,
       winnaar ? `<button class="btn rood" id="hoofd">${esc(winnaar.p.name)} draait aan het rad</button>` : `<button class="btn" id="hoofd">Volgende vraag</button>`);
-    $('#hoofd').onclick = winnaar ? () => rad(winnaar, effecten[winnaar.id]==='dubbel' ? 2 : 1) : volgende;
+    $('#hoofd').onclick = winnaar ? () => rad(winnaar, heeft(winnaar.id,'dubbel') ? 2 : 1) : volgende;
     Snd.play(winnaar ? 'goed' : 'niemand');
     bcast(p => {
       if (!eligible.includes(p.id)) return { t:'uitslag', kijker:true, juist:cur.opts[cur.goed], winnaar: winnaar && winnaar.p.name, pts:p.pts };
@@ -369,7 +410,8 @@ function speler(code){
   let pid = store.get('sq-pid'); if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('sq-pid', pid); }
   let naam = store.get('sq-naam') || '', peer = null, conn = null, kleur = '#c8102e', vraagNu = null, gekozen = null, husselT = null, wachtTekst = '';
   const wrap = h => { app.innerHTML = `<div class="tel">${MIJTER.replace('class="mijter"','class="mijter" style="align-self:center;width:56px"')}<h1>Sinterquiz</h1>${h}</div>`; };
-  const effLabel = e => e ? `<span class="label ${HANDICAPS[e]?'h':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}: ${esc((HANDICAPS[e]||POWERUPS[e])[1])}</span>` : '';
+  const effLabel = es => (es||[]).map(e => `<span class="label ${HANDICAPS[e]?'h':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}: ${esc((HANDICAPS[e]||POWERUPS[e])[1])}</span>`).join('');
+  const gaten = t => [...t].map(c => /[\p{L}\p{N}]/u.test(c) && Math.random() < .5 ? '_' : c).join('');
   const verlaat = () => { document.querySelectorAll('.overlay,.pnoot').forEach(el=>el.remove()); clearInterval(husselT); };
 
   function joinScherm(fout){
@@ -396,7 +438,17 @@ function speler(code){
     if (d.t === 'welkom') { kleur = d.kleur; }
     if (d.t !== 'vraag' && d.t !== 'binnen') verlaat();
     if (d.t === 'welkom' || d.t === 'lobby') wrap(`<div class="kaart mijnstatus"><span class="groot" style="color:${esc(kleur)}">${esc(naam)}</span>Je doet mee! Wacht tot het spel begint.${d.namen?`<p class="hint">${d.namen.map(esc).join(' · ')}</p>`:''}</div>`);
-    if (d.t === 'wacht') { wachtTekst = d.tekst; wrap(`<div class="kaart mijnstatus">${esc(d.tekst)}</div>${effLabel(d.eff)}`); if (d.eff) Snd.play(HANDICAPS[d.eff]?'handicap':'powerup'); }
+    if (d.t === 'wacht') { wachtTekst = d.tekst; wrap(`<div class="kaart mijnstatus">${esc(d.tekst)}</div>`); }
+    if (d.t === 'kaart') {
+      Snd.play('powerup');
+      wrap(`<div class="kaart"><div class="vraagt">Jij mag een kaart spelen!</div>
+        <button class="btn" id="kpu" style="text-align:left">Powerup voor jezelf<br><span style="font-weight:600">${esc(POWERUPS[d.pu][0])}: ${esc(POWERUPS[d.pu][1])}</span></button>
+        <div class="kaart" style="border-color:var(--rood)"><b>Of gooi een handicap: ${esc(HANDICAPS[d.hc][0])}</b><span class="hint">${esc(HANDICAPS[d.hc][1])}. Naar wie?</span>
+        ${d.doelen.map(x=>`<button class="btn rood" data-doel="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div></div>`);
+      const klaar = t => { Snd.play('klik'); wrap(`<div class="kaart mijnstatus">${esc(t)}</div>`); };
+      $('#kpu').onclick = () => { conn.send({ t:'kaart', keus:'pu' }); klaar('Powerup gepakt!'); };
+      document.querySelectorAll('[data-doel]').forEach(b => b.onclick = () => { conn.send({ t:'kaart', keus:'hc', doel:b.dataset.doel }); klaar('Handicap gegooid naar ' + b.textContent + '!'); });
+    }
     if (d.t === 'stem') {
       wrap(`<div class="kaart"><div class="vraagt">Stem op een categorie</div></div><div class="knoppen">${d.cats.map((c,i)=>`<button class="knop c${i}" data-c="${esc(c)}"><span class="l">${LET[i]}</span>${esc(c)}</button>`).join('')}</div>`);
       document.querySelectorAll('.knop').forEach(b => b.onclick = () => { conn.send({ t:'stem', cat:b.dataset.c }); Snd.play('klik'); document.querySelectorAll('.knop').forEach(x=>{ x.disabled = true; }); b.classList.add('gekozen'); });
@@ -414,23 +466,25 @@ function speler(code){
 
   function vraag(d){
     vraagNu = d; gekozen = null; verlaat();
+    const E = d.eff || [], heb = e => E.includes(e);
+    if (E.some(e=>HANDICAPS[e])) Snd.play('handicap'); else if (E.length) Snd.play('powerup');
+    const optTxt = o => heb('letters') ? gaten(o) : o;
     wrap(`<div class="kaart"><div class="vraagt">${esc(d.tekst)}</div>${effLabel(d.eff)}<div class="balk"><i id="balk"></i></div><div class="mijnstatus" id="stat" style="font-size:17px"></div></div>
-      <div class="knoppen" id="knoppen">${d.opts.map((o,i)=>`<button class="knop c${i}" data-i="${i}" ${d.weg&&d.weg.includes(i)?'disabled style="visibility:hidden"':''}><span class="l">${LET[i]}</span>${esc(o)}</button>`).join('')}</div>`);
+      <div class="knoppen" id="knoppen">${d.opts.map((o,i)=>`<button class="knop c${i}" data-i="${i}" ${d.weg&&d.weg.includes(i)?'disabled style="visibility:hidden"':''}><span class="l">${LET[i]}</span><span ${heb('spiegel')?'style="display:inline-block;transform:scale(-1,1)"':''}>${esc(optTxt(o))}</span></button>`).join('')}</div>`);
     const t0 = performance.now(), bt = setInterval(() => { const b = $('#balk'); if (!b || vraagNu !== d) return clearInterval(bt); b.style.width = Math.max(0, 100 - (performance.now()-t0)/(d.dur*10)) + '%'; }, 100);
     document.querySelectorAll('.knop').forEach(b => b.onclick = () => { if (gekozen !== null) return; gekozen = +b.dataset.i; Snd.play('klik'); conn.send({ t:'antw', qid:d.qid, i:gekozen }); document.querySelectorAll('.knop').forEach(x=>x.disabled=true); b.classList.add('gekozen'); });
-    const e = d.eff;
-    if (e === 'ijs') {
+    if (heb('ijs')) {
       let n = 7; const o = document.createElement('div'); o.className = 'overlay ijs'; o.innerHTML = `Bevroren!<small>Tik nog <span id="ijsn">7</span> keer</small>`;
       o.onclick = () => { n--; Snd.play('klik'); if (n <= 0) o.remove(); else o.querySelector('#ijsn').textContent = n; o.style.opacity = .4 + n/12; }; document.body.appendChild(o);
     }
-    if (e === 'noten') {
+    if (heb('noten')) {
       const blok = document.createElement('div'); blok.className = 'overlay'; document.body.appendChild(blok); let rest = 8;
       for (let k=0;k<8;k++) { const p = document.createElement('button'); p.className = 'pnoot'; p.setAttribute('aria-label','pepernoot');
         p.style.left = (5 + Math.random()*70) + 'vw'; p.style.top = (35 + Math.random()*50) + 'vh';
         p.onclick = () => { p.remove(); Snd.play('klik'); if (--rest === 0) blok.remove(); }; document.body.appendChild(p); }
     }
-    if (e === 'hussel') { const k = $('#knoppen'); husselT = setInterval(() => { const v = shuffle([0,1,2,3]); k.querySelectorAll('.knop').forEach((b,i)=>b.style.order = v[i]); }, 1100); }
-    if (e === 'traag') { const ks = document.querySelectorAll('.knop'); ks.forEach(b=>b.disabled=true); let s = 4; const st = $('#stat'); st.textContent = `Roetvertraging: ${s}`;
+    if (heb('hussel')) { const k = $('#knoppen'); husselT = setInterval(() => { const v = shuffle([0,1,2,3]); k.querySelectorAll('.knop').forEach((b,i)=>b.style.order = v[i]); }, 1100); }
+    if (heb('traag')) { const ks = document.querySelectorAll('.knop'); ks.forEach(b=>b.disabled=true); let s = 4; const st = $('#stat'); st.textContent = `Roetvertraging: ${s}`;
       const iv = setInterval(() => { s--; if (vraagNu !== d) return clearInterval(iv); if (s<=0) { clearInterval(iv); st.textContent=''; if (gekozen===null) ks.forEach((b,i)=>{ if(!(d.weg&&d.weg.includes(i))) b.disabled=false; }); } else st.textContent = `Roetvertraging: ${s}`; }, 1000); }
   }
 
