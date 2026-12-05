@@ -163,7 +163,7 @@ function tv(){
     $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
     $('#hoofd').onclick = () => { if (!S.qn) for (const p of lijst()) if (!isOn(p.id)) delete S.players[p.id]; save(); Snd.play('start'); volgende(); };
     if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
-      S.qn=0; S.used={}; S.rondeAf=true; for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
+      S.qn=0; S.used={}; S.rondeAf=true; S.bonusKlaar=false; for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
   }
 
   // ---------- Rondes ----------
@@ -197,7 +197,7 @@ function tv(){
   function stem(){
     if (fase !== 'aankondig') return;
     fase = 'stem'; stemmen = {};
-    const b = beschikbaar(); cats = shuffle(b.includes('Muziek') && Math.random()<.6 ? ['Muziek', ...shuffle(b.filter(x=>x!=='Muziek')).slice(0,3)] : shuffle(b).slice(0,4));
+    const b = beschikbaar(); cats = shuffle(b).slice(0,4);
     scherm(`<p class="cat">Stem op je telefoon</p><div class="vraag">Welke categorie wordt het?</div>
       <div class="opties">${cats.map((c,i)=>`<div class="optie c${i}"><span class="l">${LET[i]}</span><span style="flex:1">${esc(c)}</span><span class="big" id="sv${i}">0</span></div>`).join('')}</div>
       <div class="balk"><i id="balk"></i></div>`, `<button class="btn" id="hoofd">Stemmen sluiten</button>`);
@@ -243,6 +243,7 @@ function tv(){
     const naam = S.players[id].name; let html;
     if (keus === 'hc' && S.players[doel] && doel !== id && eligible.includes(doel)) {
       (effecten[doel] = effecten[doel] || []).push(k.hc);
+      S.players[id].gegooid = (S.players[id].gegooid||0) + 1; S.players[doel].geraakt = (S.players[doel].geraakt||0) + 1; save();
       html = `<div class="effect pop"><b>${esc(naam)}</b> gooit <b>${esc(effNaam(k.hc))}</b> naar <b>${esc(S.players[doel].name)}</b>!</div>`;
       Snd.play('handicap');
     } else {
@@ -262,7 +263,7 @@ function tv(){
 
   function vraag(cat){
     let q;
-    if (cat === 'Muziek') {
+    if (cat === 'Muziek' && MUZIEK.length) {
       const vrij = MUZIEK.map((m,i)=>i).filter(i=>!S.used['m'+i]); const i = rnd(vrij); S.used['m'+i]=1; const m = MUZIEK[i];
       q = { cat, tekst:'In welk jaar kwam dit nummer uit?', a:m.a, muziek:m, pittig:false };
     } else {
@@ -315,7 +316,7 @@ function tv(){
 
   function prijsTekst(sj, extraN){
     const left = Math.max(0, S.len - S.qn + 1), P = Math.max(1, online().length || lijst().length);
-    const tempo = S.qn <= 10 ? 1 : Math.max(2, Math.round(S.stapel / left / 2)); const n = Math.min(6, tempo + (extraN||0)), N = S.qn <= 10 ? 2 : n + 1;
+    const n = S.qn <= 10 ? 1 : 2, N = n + 1;
     const m = rnd(KADO_SOORT), m2 = rnd(KADO_SOORT.filter(x=>x!==m));
     const kad = k => k===1 ? 'een kado' : k + " kado's";
     const vul = s => s.replace(/\{m2\}/g,m2).replace(/\{m\}/g,m).replace(/\{kn\}/g,kad(n)).replace(/\{kN\}/g,kad(N)).replace(/\{n\}/g,n).replace(/\{N\}/g,N);
@@ -329,6 +330,7 @@ function tv(){
     const rij = eligible.map(id => ({ id, p:S.players[id], a:cur.ans[id] }));
     const goed = rij.filter(r => r.a && r.a.i === cur.goed).sort((x,y)=>x.a.ms-y.a.ms);
     const fout = rij.filter(r => !r.a || r.a.i !== cur.goed);
+    goed.forEach(r => { r.p.goed = (r.p.goed||0) + 1; r.p.snel = Math.min(r.p.snel||1e9, r.a.ms); });
     goed.forEach((r,k) => { r.plus = Math.round((500 + 500*Math.max(0,1-r.a.ms/dur) + (k===0?200:0)) * mult / 10) * 10; r.p.pts += r.plus; });
     const winnaar = goed[0] || null, tweede = goed[1] || null;
     S.rondeAf = true;
@@ -405,14 +407,37 @@ function tv(){
 
   function einde(){
     fase = 'einde';
+    const ps0 = lijst();
+    const prijs = (titel, uitleg, pts, waarde, beter) => {
+      const kand = ps0.filter(p => waarde(p) != null);
+      if (!kand.length) return null;
+      const best = kand.reduce((m,p) => beter(waarde(p), m) ? waarde(p) : m, waarde(kand[0]));
+      const wie = kand.filter(p => waarde(p) === best);
+      return { titel, uitleg, pts, wie, best };
+    };
+    const awards = [
+      prijs('Meeste rad-winst', 'Vaakst als snelste goed', 1000, p => p.wins || null, (a,b)=>a>b),
+      prijs('Kennisbank', 'Meeste vragen goed', 750, p => p.goed || null, (a,b)=>a>b),
+      prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 500, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
+      prijs('Saboteur', 'Meeste handicaps gegooid', 300, p => p.gegooid || null, (a,b)=>a>b),
+      prijs('Pechvogel', 'Vaakst een handicap gekregen', 300, p => p.geraakt || null, (a,b)=>a>b),
+    ].filter(Boolean);
+    if (!S.bonusKlaar) { for (const a of awards) for (const p of a.wie) S.players[p.id].pts += a.pts; S.bonusKlaar = true; save(); }
     const ps = lijst().sort((a,b)=>b.pts-a.pts);
-    scherm(`<div class="aankondig"><h2>Eindstand</h2>
-      <div class="uitslag" style="width:min(640px,100%)">${ps.map((p,k)=>`<div class="rij"><span class="pos">${k+1}</span>${esc(p.name)}<span class="t">${p.wins}× rad</span><span class="plus">${p.pts}</span></div>`).join('')}</div>
-      ${ps[0] ? `<p style="font-size:26px"><b>${esc(ps[0].name)}</b> is de Sinterquiz-kampioen${S.stapel>0?` en verdeelt de rest van de stapel (±${S.stapel}) eerlijk over iedereen`:''}.</p>`:''}</div>`,
-      `<button class="btn licht" id="hoofd">Terug naar start</button>`);
-    Snd.play('eind');
-    bcast(p => ({ t:'einde', pos: ps.findIndex(x=>x.id===p.id)+1, pts:p.pts, kampioen: ps[0] && ps[0].name }));
-    $('#hoofd').onclick = () => { fase = 'lobby'; render(); };
+    scherm(`<div class="aankondig"><h2>Bonuspunten!</h2>
+      <div class="uitslag" style="width:min(820px,100%)">${awards.map((a,k)=>`<div class="rij pop" style="animation-delay:${k*1.2}s;animation-fill-mode:backwards"><span style="flex:1"><b style="color:var(--goud)">${esc(a.titel)}</b><br><span style="font-size:.75em;opacity:.8">${esc(a.uitleg)}${a.titel==='Snelste vinger'?` (${(a.best/1000).toFixed(2)} s)`:''}</span></span>${a.wie.map(p=>esc(p.name)).join(' & ')}<span class="plus">+${a.pts}</span></div>`).join('')}</div>
+      <div id="eindstand" class="hidden" style="width:min(820px,100%)"><h2 style="font-size:clamp(36px,4vw,64px)">Eindstand</h2>
+      <div class="uitslag">${ps.map((p,k)=>`<div class="rij"><span class="pos">${k+1}</span>${esc(p.name)}<span class="t">${p.wins}× rad</span><span class="plus">${p.pts}</span></div>`).join('')}</div>
+      ${ps[0] ? `<p style="font-size:26px"><b>${esc(ps[0].name)}</b> is de Sinterquiz-kampioen!</p>`:''}</div></div>`,
+      `<button class="btn rood" id="hoofd">Toon eindstand</button>`);
+    awards.forEach((a,k) => setTimeout(() => Snd.play('powerup'), k*1200 + 200));
+    $('#hoofd').onclick = () => {
+      $('#eindstand').classList.remove('hidden'); $('#eindstand').scrollIntoView({ behavior:'smooth' }); Snd.play('eind');
+      bcast(p => ({ t:'einde', pos: ps.findIndex(x=>x.id===p.id)+1, pts:S.players[p.id].pts, kampioen: ps[0] && ps[0].name,
+        bonus: awards.filter(a=>a.wie.some(w=>w.id===p.id)).map(a=>a.titel+' +'+a.pts) }));
+      const h = $('#hoofd'); h.textContent = 'Terug naar start'; h.onclick = () => { fase = 'lobby'; render(); };
+    };
+    bcast(() => ({ t:'wacht', tekst:'Bonuspunten worden uitgedeeld... kijk naar de TV!' }));
   }
 
   document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); const h = $('#hoofd'); if (h) h.click(); } });
@@ -502,7 +527,7 @@ function speler(code){
         <p>${d.winnaar ? (d.jij ? 'Jij was het snelst! Draai aan het rad op de TV.' : esc(d.winnaar) + ' was het snelst.') : 'Niemand had het goed.'}</p><p class="hint">Jouw punten: ${d.pts}</p></div>`);
     }
     if (d.t === 'prijs') { Snd.play(d.boost ? 'boost' : 'prijs'); wrap(`<div class="kaart mijnstatus"><span class="groot">${d.jij ? (d.boost?'Superboost!':'Jij!') : esc(d.naam)}</span>${esc(d.tekst)}</div>`); }
-    if (d.t === 'einde') { Snd.play('eind'); wrap(`<div class="kaart mijnstatus"><span class="groot">#${d.pos}</span>${d.pts} punten<p>Kampioen: ${esc(d.kampioen)}</p></div>`); }
+    if (d.t === 'einde') { Snd.play('eind'); wrap(`<div class="kaart mijnstatus"><span class="groot">#${d.pos}</span>${d.pts} punten${(d.bonus||[]).length?`<p>Bonus: ${d.bonus.map(esc).join(', ')}</p>`:''}<p>Kampioen: ${esc(d.kampioen)}</p></div>`); }
   }
 
   function vraag(d){
