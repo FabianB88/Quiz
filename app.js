@@ -50,18 +50,19 @@ if (params.get('c')) speler(params.get('c').toUpperCase()); else tv();
 // =====================================================================
 function tv(){
   const opgeslagen = store.get('sq-host');
-  const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:35, stapel:100, used:{}, log:[] };
-  if (!S.dur || S.dur < 30) S.dur = 35;
+  const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:60, stapel:100, v2:1, used:{}, log:[] };
+  if (!S.v2) { S.dur = 60; S.v2 = 1; }
   if (S.qn > 0 && !S.rondeAf) S.qn--;   // onafgemaakte ronde na verversen opnieuw spelen
   const seq = {};
   let kaarten = {};
   const heeft = (id, e) => (effecten[id]||[]).includes(e);
   const effNaam = e => (HANDICAPS[e]||POWERUPS[e])[0];
   let peer = null, fase = 'lobby', cur = null, timer = null, stemmen = {}, cats = [], effecten = {}, eligible = [], rot = 0, uitslagData = null;
-  const conns = {}, laatste = {};
+  const conns = {}, laatste = {}, gezien = {};
+  const isOn = id => conns[id] && conns[id].open && Date.now() - (gezien[id]||0) < 10000;
   const save = () => store.set('sq-host', S);
   const lijst = () => Object.entries(S.players).map(([id,p]) => ({id,...p}));
-  const online = () => lijst().filter(p => conns[p.id] && conns[p.id].open);
+  const online = () => lijst().filter(p => isOn(p.id));
 
   function send(id, msg){ msg.n = (seq[id] = (seq[id]||0) + 1); laatste[id] = msg; const c = conns[id]; if (c && c.open) try { c.send(msg); } catch(e){} }
   function bcast(fn){ for (const p of lijst()) { const m = fn(p); if (m) send(p.id, m); } }
@@ -94,17 +95,18 @@ function tv(){
       const nieuw = !S.players[id];
       if (nieuw) S.players[id] = { name, kleur: KLEUR[Object.keys(S.players).length % KLEUR.length], pts:0, wins:0, kados:0 };
       else S.players[id].name = name;
-      conns[id] = conn; save(); Snd.play('join');
+      conns[id] = conn; gezien[id] = Date.now(); save(); Snd.play('join');
       conn.send({ t:'welkom', kleur:S.players[id].kleur, name, bezig: fase !== 'lobby' });
       if (fase === 'lobby') { bcast(lobbyMsg); render(); } else { if (laatste[id]) conn.send(laatste[id]); else send(id, { t:'wacht', tekst:'Je bent er weer bij! De volgende ronde komt eraan.' }); zij(); }
       return;
     }
     const id = Object.keys(conns).find(k => conns[k] === conn); if (!id) return;
+    gezien[id] = Date.now();
     if (d.t === 'sync') { const l = laatste[id]; if (l && l.n !== d.n) conn.send(l); else conn.send({ t:'pong' }); return; }
     if (d.t === 'kaart' && fase === 'sabotage' && kaarten[id] && !kaarten[id].klaar) { kaartKeus(id, d.keus, d.doel); return; }
     if (d.t === 'stem' && fase === 'stem' && eligible.includes(id) && cats.includes(d.cat)) {
       stemmen[id] = d.cat; Snd.play('klik'); toonStemmen();
-      if (eligible.every(e => stemmen[e] || !(conns[e] && conns[e].open))) eindStem();
+      if (eligible.every(e => stemmen[e] || !isOn(e))) eindStem();
     }
     if (d.t === 'antw' && fase === 'vraag' && cur && d.qid === cur.qid && eligible.includes(id) && !cur.ans[id]) {
       let ms = performance.now() - cur.openAt;
@@ -112,7 +114,7 @@ function tv(){
       cur.ans[id] = { i: Number(d.i), ms };
       send(id, { t:'binnen', ms });
       Snd.play('binnen'); zij();
-      if (eligible.every(e => cur.ans[e] || !(conns[e] && conns[e].open))) onthul();
+      if (eligible.every(e => cur.ans[e] || !isOn(e))) onthul();
     }
   }
 
@@ -304,7 +306,9 @@ function tv(){
       const over = sec - (performance.now()-t0)/1000, b = $('#balk');
       if (b) b.style.width = Math.max(0, over/sec*100) + '%';
       const s = Math.ceil(over); if (tikken && s !== vorige && s <= 5 && s > 0) Snd.play(s<=3?'tok':'tik'); vorige = s;
-      if (over <= 0) { clearInterval(timer); klaar(); }
+      if (over <= 0) { clearInterval(timer); klaar(); return; }
+      if (fase === 'vraag' && cur && eligible.every(e => cur.ans[e] || !isOn(e))) { clearInterval(timer); onthul(); }
+      else if (fase === 'stem' && eligible.every(e => stemmen[e] || !isOn(e))) { clearInterval(timer); eindStem(); }
     }, 100);
   }
 
