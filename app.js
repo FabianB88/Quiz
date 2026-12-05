@@ -258,7 +258,7 @@ function tv(){
 
   function prijsTekst(sj, extraN){
     const left = Math.max(0, S.len - S.qn + 1), P = Math.max(1, online().length || lijst().length);
-    const tempo = Math.max(1, Math.round(S.stapel / left / 2)); const n = Math.min(6, tempo + (extraN||0)), N = n + 1;
+    const tempo = S.qn <= 10 ? 1 : Math.max(2, Math.round(S.stapel / left / 2)); const n = Math.min(6, tempo + (extraN||0)), N = S.qn <= 10 ? 2 : n + 1;
     const m = rnd(KADO_SOORT), m2 = rnd(KADO_SOORT.filter(x=>x!==m));
     const kad = k => k===1 ? 'een kado' : k + " kado's";
     const vul = s => s.replace(/\{m2\}/g,m2).replace(/\{m\}/g,m).replace(/\{kn\}/g,kad(n)).replace(/\{kN\}/g,kad(N)).replace(/\{n\}/g,n).replace(/\{N\}/g,N);
@@ -307,7 +307,7 @@ function tv(){
 
   function rad(w, keer){
     fase = 'rad';
-    const f = faseNr();
+    const f = S.qn <= 10 ? Math.min(faseNr(), 1) : faseNr();
     const pool = PRIJS_SJABLONEN[f].concat(f>0 ? PRIJS_SJABLONEN[f-1].slice(0,2) : []);
     const segs = shuffle(pool).slice(0,8).map(sj => prijsTekst(sj));
     while (segs.length < 8) segs.push(prijsTekst(rnd(pool)));
