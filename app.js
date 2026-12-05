@@ -1,0 +1,439 @@
+{
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
+const PREFIX = 'sinterquiz-fb88-';
+const KLEUR = ['#c8102e','#e08a1e','#2e9e5b','#2f6fd6','#8e44ad','#d6336c','#138d90','#7a5c2e'];
+const LET = ['A','B','C','D'];
+const MIJTER = '<svg class="mijter" viewBox="-34 -14 68 80"><path d="M-28 52c0-30 10-52 28-62 18 10 28 32 28 62z" fill="#c8102e" stroke="#f2b632" stroke-width="3"/><path d="M-28 52h56v10h-56z" fill="#f2b632"/><path d="M-3 6h6v34h-6zM-11 16h22v6h-22z" fill="#f2b632"/></svg>';
+const HANDICAPS = {ijs:['Bevroren','Tik je scherm eerst 7 keer los'], noten:['Pepernotenregen','Veeg eerst alle pepernoten weg'], hussel:['Husselpiet','Je knoppen wisselen steeds van plek'], traag:['Roetvertraging','Je knoppen werken pas na 4 seconden']};
+const POWERUPS = {p5050:['50/50','Twee foute antwoorden verdwijnen'], voorsprong:['Voorsprong','Je krijgt 2 seconden cadeau'], dubbel:['Dubbel rad','Win je, dan draai je twee keer']};
+
+// ---------- Geluid ----------
+const Snd = {
+  c:null,
+  init(){ if(!this.c){ try{ this.c = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(this.c && this.c.state==='suspended') this.c.resume(); },
+  n(f,t,d,type='square',v=.1,f2){ const c=this.c; if(!c) return; const o=c.createOscillator(), g=c.createGain(), s=c.currentTime+t;
+    o.type=type; o.frequency.setValueAtTime(f,s); if(f2) o.frequency.exponentialRampToValueAtTime(f2,s+d);
+    g.gain.setValueAtTime(.0001,s); g.gain.exponentialRampToValueAtTime(v,s+.012); g.gain.exponentialRampToValueAtTime(.0001,s+d);
+    o.connect(g).connect(c.destination); o.start(s); o.stop(s+d+.05); },
+  play(k){ this.init(); if(!this.c) return; const N=(...a)=>this.n(...a);
+    switch(k){
+      case 'join': N(660,0,.08,'square',.08); N(990,.08,.14,'square',.08); break;
+      case 'stem': [392,523,659].forEach((f,i)=>N(f,i*.1,.12,'square',.08)); break;
+      case 'start': [523,659,784,1047].forEach((f,i)=>N(f,i*.08,.1,'triangle',.18)); N(1047,.34,.4,'triangle',.15); N(784,.34,.4,'triangle',.1); break;
+      case 'tik': N(1300,0,.035,'square',.05); break;
+      case 'tok': N(700,0,.09,'square',.09); break;
+      case 'binnen': N(880,0,.07,'sine',.15); N(1320,.06,.08,'sine',.1); break;
+      case 'goed': [523,659,784].forEach((f,i)=>N(f,i*.11,.12,'triangle',.2)); N(1047,.33,.45,'triangle',.2); break;
+      case 'fout': N(170,0,.35,'square',.1,110); break;
+      case 'niemand': N(392,0,.3,'sawtooth',.08,370); N(370,.35,.3,'sawtooth',.08,349); N(349,.7,.3,'sawtooth',.08,330); N(330,1.05,.9,'sawtooth',.08,290); break;
+      case 'radtik': N(1500,0,.025,'square',.045); break;
+      case 'prijs': [392,523,659,784].forEach((f,i)=>N(f,i*.12,.14,'square',.09)); [523,659,784,1047].forEach(f=>N(f,.5,.9,'triangle',.08)); break;
+      case 'handicap': N(220,0,.6,'sawtooth',.09,70); N(330,.05,.5,'square',.04,90); break;
+      case 'powerup': [880,1175,1568,2093].forEach((f,i)=>N(f,i*.06,.1,'sine',.12)); break;
+      case 'boost': N(200,0,.7,'sawtooth',.08,1800); [1047,1319,1568].forEach((f,i)=>N(f,.7+i*.09,.15,'triangle',.15)); break;
+      case 'klik': N(1000,0,.03,'sine',.08); break;
+      case 'eind': [523,523,523,659,587,587,587,698,659,784,1047].forEach((f,i)=>N(f,i*.14,.13,'square',.08)); N(1047,1.6,1.2,'triangle',.15); break;
+    }
+  }
+};
+
+const params = new URLSearchParams(location.search);
+if (params.get('c')) speler(params.get('c').toUpperCase()); else tv();
+
+// =====================================================================
+// TV / SPELLEIDER
+// =====================================================================
+function tv(){
+  const opgeslagen = store.get('sq-host');
+  const S = opgeslagen || { code:null, players:{}, qn:0, len:20, dur:20, stapel:100, used:{}, log:[] };
+  let peer = null, fase = 'lobby', cur = null, timer = null, stemmen = {}, cats = [], effecten = {}, eligible = [], rot = 0, uitslagData = null;
+  const conns = {}, laatste = {};
+  const save = () => store.set('sq-host', S);
+  const lijst = () => Object.entries(S.players).map(([id,p]) => ({id,...p}));
+  const online = () => lijst().filter(p => conns[p.id] && conns[p.id].open);
+
+  function send(id, msg){ laatste[id] = msg; const c = conns[id]; if (c && c.open) try { c.send(msg); } catch(e){} }
+  function bcast(fn){ for (const p of lijst()) { const m = fn(p); if (m) send(p.id, m); } }
+  function lobbyMsg(){ return { t:'lobby', namen: lijst().map(p=>p.name) }; }
+
+  function maakCode(){ const L='ABCDEFGHJKLMNPQRSTUVWXYZ'; let c=''; for(let i=0;i<4;i++) c+=L[Math.floor(Math.random()*L.length)]; return c; }
+  function verbind(){
+    if (!S.code) S.code = maakCode();
+    peer = new Peer(PREFIX + S.code);
+    peer.on('open', () => { save(); render(); });
+    peer.on('error', e => { if (e.type === 'unavailable-id') { S.code = maakCode(); peer.destroy(); verbind(); } else console.warn(e); });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch(e){} });
+    peer.on('connection', conn => {
+      conn.on('data', d => ontvang(conn, d));
+      conn.on('close', () => { for (const id in conns) if (conns[id] === conn) { delete conns[id]; zij(); } });
+    });
+  }
+
+  function ontvang(conn, d){
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'join') {
+      const id = String(d.id).slice(0,40), name = String(d.name||'').trim().slice(0,18) || 'Piet';
+      const nieuw = !S.players[id];
+      if (nieuw) S.players[id] = { name, kleur: KLEUR[Object.keys(S.players).length % KLEUR.length], pts:0, wins:0, kados:0 };
+      else S.players[id].name = name;
+      conns[id] = conn; save(); Snd.play('join');
+      conn.send({ t:'welkom', kleur:S.players[id].kleur, name });
+      if (fase === 'lobby') { bcast(lobbyMsg); render(); } else { if (laatste[id]) conn.send(laatste[id]); zij(); }
+      return;
+    }
+    const id = Object.keys(conns).find(k => conns[k] === conn); if (!id) return;
+    if (d.t === 'stem' && fase === 'stem' && eligible.includes(id) && cats.includes(d.cat)) {
+      stemmen[id] = d.cat; Snd.play('klik'); toonStemmen();
+      if (eligible.every(e => stemmen[e] || !(conns[e] && conns[e].open))) eindStem();
+    }
+    if (d.t === 'antw' && fase === 'vraag' && cur && d.qid === cur.qid && eligible.includes(id) && !cur.ans[id]) {
+      let ms = performance.now() - cur.openAt;
+      if (effecten[id] === 'voorsprong') ms = Math.max(0, ms - 2000);
+      cur.ans[id] = { i: Number(d.i), ms };
+      send(id, { t:'binnen', ms });
+      Snd.play('binnen'); zij();
+      if (eligible.every(e => cur.ans[e] || !(conns[e] && conns[e].open))) onthul();
+    }
+  }
+
+  // ---------- Schermen ----------
+  function kop(extra=''){
+    const f = Math.min(3, Math.floor(S.qn / (S.len/4 + .0001)));
+    return `<header class="kop">${MIJTER}<h1>Sinterquiz</h1>${S.qn ? `<span class="fase">Vraag ${Math.min(S.qn,S.len)}/${S.len} · ${esc(FASE_NAMEN[f])} · stapel ±${S.stapel}</span>` : ''}${extra}</header>`;
+  }
+  function zijHTML(){
+    const ps = lijst().sort((a,b)=>b.pts-a.pts);
+    return `<h3>Stand</h3>` + (ps.length ? ps.map(p => {
+      const on = conns[p.id] && conns[p.id].open, e = effecten[p.id], ans = cur && cur.ans[p.id] && fase==='vraag', stemde = fase==='stem' && stemmen[p.id];
+      const uit = (fase==='vraag'||fase==='stem') && !eligible.includes(p.id);
+      return `<div class="speler ${ans||stemde?'ok':''} ${uit?'weg':''}"><span class="av" style="background:${p.kleur}">${esc(p.name[0]||'?')}</span>
+        <span class="nm">${esc(p.name)} ${on?'':'<span class="stip uit" title="offline"></span>'}<br><span class="kd">${p.wins}× gewonnen</span>
+        ${e ? `<br><span class="eff ${POWERUPS[e]?'pu':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}</span>`:''}</span>
+        <span class="pt">${p.pts}</span></div>`;
+    }).join('') : '<p class="hint">Nog niemand binnen</p>');
+  }
+  function zij(){ const z = $('.zij'); if (z) z.innerHTML = zijHTML(); }
+  function scherm(inhoud, knop){
+    app.innerHTML = `<div class="tv">${kop()}<section class="podium">${inhoud}${knop?`<div class="acties">${knop}</div>`:''}</section><aside class="zij">${zijHTML()}</aside></div>`;
+  }
+  function qr(url, el){ try { const q = qrcode(0,'M'); q.addData(url); q.make(); el.innerHTML = q.createSvgTag({cellSize:6, margin:2, scalable:true}); } catch(e){ el.textContent = url; } }
+  const joinUrl = () => location.origin + location.pathname + '?c=' + S.code;
+
+  function render(){
+    if (fase !== 'lobby') return;
+    const bezig = S.qn > 0;
+    scherm(`<div class="lobby"><div>
+        <p class="cat">Pak je telefoon, scan de code of ga naar de link en vul in:</p>
+        <div class="code">${esc(S.code||'....')}</div>
+        <p class="hint" style="word-break:break-all">${esc(joinUrl())}</p>
+      </div><div class="qr" id="qr"></div></div>
+      <div class="instel">
+        <label>Vragen <select id="len">${[12,16,20,25,30].map(n=>`<option ${n==S.len?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>Seconden <select id="dur">${[15,20,25,30].map(n=>`<option ${n==S.dur?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>Kado's op de stapel <input id="stapel" type="number" min="0" value="${S.stapel}" style="width:100px;padding:6px;border-width:2px"></label>
+      </div>
+      <p class="hint">Iedereen stemt eerst op een categorie, daarna beantwoordt iedereen de vraag. Goed gaat voor snel. De snelste goede draait aan het rad, en soms krijgt nummer 2 een superboost. Wie achter staat krijgt powerups, de koploper handicaps. Spatiebalk = volgende stap.</p>`,
+      `<button class="btn rood" id="hoofd">${bezig ? `Verder spelen (vraag ${S.qn+1})` : 'Start het spel'}</button>${bezig?'<button class="btn licht" id="reset">Nieuw spel</button>':''}`);
+    if (S.code) qr(joinUrl(), $('#qr'));
+    $('#len').onchange = e => { S.len = +e.target.value; save(); };
+    $('#dur').onchange = e => { S.dur = +e.target.value; save(); };
+    $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
+    $('#hoofd').onclick = () => { Snd.play('start'); volgende(); };
+    if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
+      S.qn=0; S.used={}; S.stapel=100; for (const p of lijst()) Object.assign(S.players[p.id],{pts:0,wins:0,kados:0}); save(); render(); };
+  }
+
+  // ---------- Rondes ----------
+  const faseNr = () => Math.min(3, Math.floor((S.qn-1) / (S.len/4)));
+  function volgende(){
+    clearInterval(timer);
+    if (S.qn >= S.len) return einde();
+    S.qn++; save(); cur = null; effecten = {}; stemmen = {};
+    const ps = online().length ? online() : lijst();
+    const wins = ps.map(p=>p.wins), minW = Math.min(...wins), maxW = Math.max(...wins);
+    const underdog = S.qn > 3 && S.qn % 4 === 0 && minW < maxW && ps.length >= 3;
+    eligible = underdog ? ps.filter(p=>p.wins===minW).map(p=>p.id) : ps.map(p=>p.id);
+    const meldingen = [];
+    if (!underdog && S.qn >= 3 && ps.length >= 3) {
+      const ord = ps.slice().sort((a,b)=>b.pts-a.pts);
+      if (ord[0].pts > ord[1].pts) { const h = rnd(Object.keys(HANDICAPS)); effecten[ord[0].id] = h; meldingen.push(`<div class="effect">Handicap voor <b>${esc(ord[0].name)}</b>: ${esc(HANDICAPS[h][0])}</div>`); }
+      const laag = ord.filter(p => p.pts < ord[0].pts).slice(-2);
+      for (const p of laag) { const u = rnd(Object.keys(POWERUPS)); effecten[p.id] = u; meldingen.push(`<div class="effect">Powerup voor <b>${esc(p.name)}</b>: ${esc(POWERUPS[u][0])}</div>`); }
+    }
+    fase = 'aankondig';
+    const f = faseNr();
+    scherm(`<div class="aankondig pop"><p class="cat">Vraag ${S.qn} van ${S.len} · ${esc(FASE_NAMEN[f])}</p>
+      <h2>${underdog ? 'Underdog-ronde!' : f===3 ? 'Finale-vraag!' : 'Nieuwe ronde'}</h2>
+      ${underdog ? `<p style="font-size:24px">Alleen ${eligible.map(id=>esc(S.players[id].name)).join(', ')} spelen mee. De rest kijkt toe.</p>`:''}
+      ${f>=2 ? `<p style="font-size:22px">Punten tellen ${f===3?'dubbel':'1,5 keer'}, de prijzen worden groter.</p>`:''}
+      <div class="effecten">${meldingen.join('')}</div></div>`, `<button class="btn" id="hoofd">Kies categorie</button>`);
+    bcast(p => ({ t:'wacht', tekst: underdog && !eligible.includes(p.id) ? 'Underdog-ronde: jij kijkt deze keer toe.' : 'Nieuwe ronde!', eff: effecten[p.id] || null }));
+    if (meldingen.length) setTimeout(()=>Snd.play(Object.values(effecten).some(e=>HANDICAPS[e])?'handicap':'powerup'), 300);
+    $('#hoofd').onclick = stem;
+    setTimeout(() => { if (fase === 'aankondig') stem(); }, meldingen.length || underdog ? 7000 : 3500);
+  }
+
+  function beschikbaar(){
+    const c = {}; VRAGEN.forEach((v,i) => { if (!S.used['v'+i]) c[v.c] = (c[v.c]||0)+1; });
+    if (MUZIEK.some((m,i)=>!S.used['m'+i])) c['Muziek'] = 1;
+    let k = Object.keys(c); if (k.length < 4) { S.used = {}; return beschikbaar(); } return k;
+  }
+  function stem(){
+    if (fase !== 'aankondig') return;
+    fase = 'stem'; stemmen = {};
+    const b = beschikbaar(); cats = shuffle(b.includes('Muziek') && Math.random()<.6 ? ['Muziek', ...shuffle(b.filter(x=>x!=='Muziek')).slice(0,3)] : shuffle(b).slice(0,4));
+    scherm(`<p class="cat">Stem op je telefoon</p><div class="vraag">Welke categorie wordt het?</div>
+      <div class="opties">${cats.map((c,i)=>`<div class="optie c${i}"><span class="l">${LET[i]}</span><span style="flex:1">${esc(c)}</span><span class="big" id="sv${i}">0</span></div>`).join('')}</div>
+      <div class="balk"><i id="balk"></i></div>`, `<button class="btn" id="hoofd">Stemmen sluiten</button>`);
+    $('#hoofd').onclick = eindStem;
+    bcast(p => eligible.includes(p.id) ? { t:'stem', cats } : { t:'wacht', tekst:'De anderen kiezen een categorie.' });
+    Snd.play('stem'); aftellen(12, eindStem);
+  }
+  function toonStemmen(){ cats.forEach((c,i)=>{ const el=$('#sv'+i); if(el) el.textContent = Object.values(stemmen).filter(x=>x===c).length; }); zij(); }
+  function eindStem(){
+    if (fase !== 'stem') return; clearInterval(timer);
+    const tel = cats.map(c => Object.values(stemmen).filter(x=>x===c).length), max = Math.max(...tel);
+    const keus = rnd(cats.filter((c,i)=>tel[i]===max));
+    fase = 'gekozen';
+    document.querySelectorAll('.optie').forEach((el,i)=>el.classList.add(cats[i]===keus?'goed':'fout'));
+    Snd.play('goed');
+    setTimeout(() => vraag(keus), 1600);
+  }
+
+  function vraag(cat){
+    let q;
+    if (cat === 'Muziek') {
+      const vrij = MUZIEK.map((m,i)=>i).filter(i=>!S.used['m'+i]); const i = rnd(vrij); S.used['m'+i]=1; const m = MUZIEK[i];
+      q = { cat, tekst:'In welk jaar kwam dit nummer uit?', a:m.a, muziek:m, pittig:false };
+    } else {
+      const vrij = VRAGEN.map((v,i)=>i).filter(i=>VRAGEN[i].c===cat && !S.used['v'+i]); const i = rnd(vrij); S.used['v'+i]=1; const v = VRAGEN[i];
+      q = { cat, tekst:v.q, a:v.a, pittig: v.d===2 };
+    }
+    save();
+    const volg = shuffle([0,1,2,3]);
+    cur = { ...q, qid: S.qn + '-' + Date.now(), opts: volg.map(k=>q.a[k]), goed: volg.indexOf(0), ans:{} };
+    if (q.muziek) {
+      fase = 'luister';
+      const url = 'https://open.spotify.com/search/' + encodeURIComponent(q.muziek.s + ' ' + q.muziek.r);
+      scherm(`<p class="cat">Muziek · Hitster-ronde</p><div class="muziek"><div class="qr" id="mqr"></div>
+        <div><div class="vraag">Scan de code en speel het nummer af</div><p style="font-size:20px">Wie scant: niet verklappen wat je ziet! Laat het even spelen en start dan de vraag.</p></div></div>`,
+        `<button class="btn rood" id="hoofd">Start de vraag</button>`);
+      qr(url, $('#mqr')); $('#hoofd').onclick = open;
+      bcast(p => ({ t:'wacht', tekst:'Muziekronde! Luister goed...', eff: effecten[p.id]||null }));
+    } else open();
+  }
+
+  function open(){
+    if (fase === 'vraag') return;
+    fase = 'vraag'; cur.openAt = performance.now();
+    const dur = S.dur + (cur.muziek ? 5 : 0);
+    scherm(`<p class="cat">${esc(cur.cat)}${cur.pittig?' · <span style="color:#fff;background:var(--rood);padding:2px 10px;border-radius:99px">Pittig: 1,5× punten</span>':''}</p>
+      <div class="vraag">${esc(cur.tekst)}</div>
+      <div class="opties">${cur.opts.map((o,i)=>`<div class="optie c${i}"><span class="l">${LET[i]}</span>${esc(o)}</div>`).join('')}</div>
+      <div class="balk"><i id="balk"></i></div>`, `<button class="btn licht" id="hoofd">Nu onthullen</button>`);
+    $('#hoofd').onclick = onthul;
+    bcast(p => {
+      if (!eligible.includes(p.id)) return { t:'wacht', tekst:'Je kijkt deze vraag toe.' };
+      const m = { t:'vraag', qid:cur.qid, tekst:cur.tekst, opts:cur.opts, dur, eff: effecten[p.id]||null };
+      if (effecten[p.id]==='p5050') m.weg = shuffle([0,1,2,3].filter(i=>i!==cur.goed)).slice(0,2);
+      return m;
+    });
+    Snd.play('start'); aftellen(dur, onthul, true);
+  }
+
+  function aftellen(sec, klaar, tikken){
+    clearInterval(timer); const t0 = performance.now(); let vorige = sec;
+    timer = setInterval(() => {
+      const over = sec - (performance.now()-t0)/1000, b = $('#balk');
+      if (b) b.style.width = Math.max(0, over/sec*100) + '%';
+      const s = Math.ceil(over); if (tikken && s !== vorige && s <= 5 && s > 0) Snd.play(s<=3?'tok':'tik'); vorige = s;
+      if (over <= 0) { clearInterval(timer); klaar(); }
+    }, 100);
+  }
+
+  function prijsTekst(sj, extraN){
+    const left = Math.max(0, S.len - S.qn + 1), P = Math.max(1, online().length || lijst().length);
+    const tempo = Math.max(1, Math.round(S.stapel / left / 2)); const n = Math.min(6, tempo + (extraN||0)), N = n + 1;
+    const m = rnd(KADO_SOORT), m2 = rnd(KADO_SOORT.filter(x=>x!==m));
+    const kad = k => k===1 ? 'een kado' : k + " kado's";
+    const vul = s => s.replace(/\{m2\}/g,m2).replace(/\{m\}/g,m).replace(/\{kn\}/g,kad(n)).replace(/\{kN\}/g,kad(N)).replace(/\{n\}/g,n).replace(/\{N\}/g,N);
+    const telmap = { '0':0,'1':1,'2':2,'n':n,'N':N,'2n':2*n,'2N':2*N,'P':P,'2P':2*P };
+    return { kort: vul(sj[0]), lang: vul(sj[1]), tel: telmap[sj[2]] ?? 0 };
+  }
+
+  function onthul(){
+    if (fase !== 'vraag') return; clearInterval(timer); fase = 'uitslag';
+    const f = faseNr(), mult = (f===3?2:f===2?1.5:1) * (cur.pittig?1.5:1), dur = (S.dur + (cur.muziek?5:0))*1000;
+    const rij = eligible.map(id => ({ id, p:S.players[id], a:cur.ans[id] }));
+    const goed = rij.filter(r => r.a && r.a.i === cur.goed).sort((x,y)=>x.a.ms-y.a.ms);
+    const fout = rij.filter(r => !r.a || r.a.i !== cur.goed);
+    goed.forEach((r,k) => { r.plus = Math.round((500 + 500*Math.max(0,1-r.a.ms/dur) + (k===0?200:0)) * mult / 10) * 10; r.p.pts += r.plus; });
+    const winnaar = goed[0] || null, tweede = goed[1] || null;
+    const boost = !!(tweede && Math.random() < .3 + .08*f);
+    uitslagData = { winnaar, tweede, boost };
+    save();
+    scherm(`<p class="cat">${esc(cur.cat)}</p><div class="vraag">${esc(cur.tekst)}</div>
+      <div class="opties">${cur.opts.map((o,i)=>`<div class="optie c${i} ${i===cur.goed?'goed':'fout'}"><span class="l">${LET[i]}</span>${esc(o)}</div>`).join('')}</div>
+      ${cur.muziek ? `<p style="font-size:22px">${esc(cur.muziek.s)} · ${esc(cur.muziek.r)} (${esc(cur.muziek.a[0])})</p>`:''}
+      <div class="uitslag">${goed.map((r,k)=>`<div class="rij"><span class="pos">${k+1}</span>${esc(r.p.name)}<span class="t">${(r.a.ms/1000).toFixed(2)} s</span><span class="plus">+${r.plus}</span></div>`).join('')}
+      ${fout.map(r=>`<div class="rij mis"><span class="pos">×</span>${esc(r.p.name)}<span class="t">${r.a ? 'fout' : 'te laat'}</span><span class="plus"></span></div>`).join('')}</div>
+      ${!winnaar ? '<div class="vraag" style="color:var(--goud)">Niemand had het goed. Sint houdt de kado\'s nog even vast.</div>':''}`,
+      winnaar ? `<button class="btn rood" id="hoofd">${esc(winnaar.p.name)} draait aan het rad</button>` : `<button class="btn" id="hoofd">Volgende vraag</button>`);
+    $('#hoofd').onclick = winnaar ? () => rad(winnaar, effecten[winnaar.id]==='dubbel' ? 2 : 1) : volgende;
+    Snd.play(winnaar ? 'goed' : 'niemand');
+    bcast(p => {
+      if (!eligible.includes(p.id)) return { t:'uitslag', kijker:true, juist:cur.opts[cur.goed], winnaar: winnaar && winnaar.p.name, pts:p.pts };
+      const k = goed.findIndex(r=>r.id===p.id);
+      return { t:'uitslag', goed:k>=0, rank:k+1, plus:k>=0?goed[k].plus:0, juist:cur.opts[cur.goed], winnaar: winnaar && winnaar.p.name, jij: winnaar && winnaar.id===p.id, pts:p.pts };
+    });
+  }
+
+  function radSVG(segs){
+    const n = segs.length, seg = 360/n, R = 200, C = 210;
+    const pt = a => [C + R*Math.cos(a*Math.PI/180), C + R*Math.sin(a*Math.PI/180)];
+    const kl = ['#c8102e','#f2b632','#2e9e5b','#2f6fd6'];
+    return `<svg viewBox="0 0 420 420" id="radsvg" style="transform:rotate(${rot}deg)">` + segs.map((s,i) => {
+      const a0 = -90 + i*seg, a1 = a0 + seg, [x0,y0] = pt(a0), [x1,y1] = pt(a1), mid = a0 + seg/2;
+      const kleur = kl[i%4], tk = i%4===1 ? '#2b1400' : '#fff';
+      return `<path d="M${C} ${C}L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}z" fill="${kleur}" stroke="#fff4e0" stroke-width="3"/>
+        <g transform="translate(${C} ${C}) rotate(${mid})"><text x="118" y="6" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="${s.kort.length>14?13:16}" fill="${tk}">${esc(s.kort)}</text></g>`;
+    }).join('') + `<circle cx="${C}" cy="${C}" r="30" fill="#fff4e0" stroke="#f2b632" stroke-width="6"/></svg>`;
+  }
+
+  function rad(w, keer){
+    fase = 'rad';
+    const f = faseNr();
+    const pool = PRIJS_SJABLONEN[f].concat(f>0 ? PRIJS_SJABLONEN[f-1].slice(0,2) : []);
+    const segs = shuffle(pool).slice(0,8).map(sj => prijsTekst(sj));
+    while (segs.length < 8) segs.push(prijsTekst(rnd(pool)));
+    scherm(`<div class="radwrap"><div class="rad"><div class="pijl"></div>${radSVG(segs)}</div>
+      <div><p class="cat">${esc(w.p.name)} draait${keer===2?' (Dubbel rad: twee keer!)':''}</p><div class="prijs" id="prijs">...</div></div></div>`, '');
+    const i = Math.floor(Math.random()*segs.length), seg = 360/segs.length;
+    const doel = ((-(i+.5)*seg + (Math.random()-.5)*seg*.6) % 360 + 360) % 360;
+    const basis = rot - (rot % 360) + 360*6;
+    rot = basis + doel;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const s = $('#radsvg'); if (s) s.style.transform = `rotate(${rot}deg)`; }));
+    const ticks = 6*segs.length; for (let k=1;k<=ticks;k++) { const t = 1 - Math.pow(1-k/ticks, 1/3); setTimeout(()=>Snd.play('radtik'), t*5300); }
+    setTimeout(() => {
+      const pr = segs[i];
+      $('#prijs').innerHTML = `<span class="pop" style="display:block">${esc(pr.lang)}</span>`;
+      Snd.play('prijs');
+      w.p.wins++; S.stapel = Math.max(0, S.stapel - pr.tel); save(); zij();
+      const fs = $('.fase'); if (fs) fs.textContent = `Vraag ${S.qn}/${S.len} · ${FASE_NAMEN[faseNr()]} · stapel ±${S.stapel}`;
+      bcast(p => ({ t:'prijs', naam:w.p.name, tekst:pr.lang, jij:p.id===w.id }));
+      const acties = $('.acties') || $('.podium').appendChild(Object.assign(document.createElement('div'),{className:'acties'}));
+      const { tweede, boost } = uitslagData;
+      if (keer > 1) acties.innerHTML = `<button class="btn rood" id="hoofd">Nog een keer draaien</button>`;
+      else if (boost) acties.innerHTML = `<button class="btn rood" id="hoofd">Superboost?!</button>`;
+      else acties.innerHTML = `<button class="btn" id="hoofd">Volgende vraag</button>`;
+      $('#hoofd').onclick = keer > 1 ? () => rad(w, 1) : boost ? () => superboost(tweede) : volgende;
+    }, 5700);
+  }
+
+  function superboost(t){
+    fase = 'boost';
+    const pr = prijsTekst(rnd(BOOST_SJABLONEN));
+    S.stapel = Math.max(0, S.stapel - pr.tel); save();
+    scherm(`<div class="aankondig pop"><h2>Superboost!</h2><p style="font-size:26px">Nummer 2, <b>${esc(t.p.name)}</b>, mag ook:</p><div class="prijs">${esc(pr.lang)}</div></div>`,
+      `<button class="btn" id="hoofd">Volgende vraag</button>`);
+    $('#hoofd').onclick = volgende; Snd.play('boost');
+    bcast(p => ({ t:'prijs', naam:t.p.name, tekst:pr.lang, jij:p.id===t.id, boost:true }));
+  }
+
+  function einde(){
+    fase = 'einde';
+    const ps = lijst().sort((a,b)=>b.pts-a.pts);
+    scherm(`<div class="aankondig"><h2>Eindstand</h2>
+      <div class="uitslag" style="width:min(640px,100%)">${ps.map((p,k)=>`<div class="rij"><span class="pos">${k+1}</span>${esc(p.name)}<span class="t">${p.wins}× rad</span><span class="plus">${p.pts}</span></div>`).join('')}</div>
+      ${ps[0] ? `<p style="font-size:26px"><b>${esc(ps[0].name)}</b> is de Sinterquiz-kampioen${S.stapel>0?` en verdeelt de rest van de stapel (±${S.stapel}) eerlijk over iedereen`:''}.</p>`:''}</div>`,
+      `<button class="btn licht" id="hoofd">Terug naar start</button>`);
+    Snd.play('eind');
+    bcast(p => ({ t:'einde', pos: ps.findIndex(x=>x.id===p.id)+1, pts:p.pts, kampioen: ps[0] && ps[0].name }));
+    $('#hoofd').onclick = () => { fase = 'lobby'; render(); };
+  }
+
+  document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') { e.preventDefault(); const h = $('#hoofd'); if (h) h.click(); } });
+  document.addEventListener('click', () => Snd.init(), { once:true });
+  render(); verbind();
+}
+
+// =====================================================================
+// TELEFOON / SPELER
+// =====================================================================
+function speler(code){
+  let pid = store.get('sq-pid'); if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('sq-pid', pid); }
+  let naam = store.get('sq-naam') || '', peer = null, conn = null, kleur = '#c8102e', vraagNu = null, gekozen = null, husselT = null, wachtTekst = '';
+  const wrap = h => { app.innerHTML = `<div class="tel">${MIJTER.replace('class="mijter"','class="mijter" style="align-self:center;width:56px"')}<h1>Sinterquiz</h1>${h}</div>`; };
+  const effLabel = e => e ? `<span class="label ${HANDICAPS[e]?'h':''}">${esc((HANDICAPS[e]||POWERUPS[e])[0])}: ${esc((HANDICAPS[e]||POWERUPS[e])[1])}</span>` : '';
+  const verlaat = () => { document.querySelectorAll('.overlay,.pnoot').forEach(el=>el.remove()); clearInterval(husselT); };
+
+  function joinScherm(fout){
+    wrap(`<div class="kaart"><label>Spelcode<input id="code" value="${esc(code)}" maxlength="4" autocapitalize="characters"></label>
+      <label>Je naam<input id="naam" value="${esc(naam)}" maxlength="18" placeholder="Bijvoorbeeld Oma Truus"></label>
+      ${fout?`<p style="color:#ffb3b3">${esc(fout)}</p>`:''}<button class="btn rood" id="go">Doe mee</button></div>`);
+    $('#go').onclick = () => { Snd.init(); naam = $('#naam').value.trim(); code = $('#code').value.trim().toUpperCase(); if (!naam) return $('#naam').focus(); store.set('sq-naam', naam); verbind(); wrap('<div class="kaart mijnstatus">Verbinden...</div>'); };
+  }
+  function verbind(){
+    if (peer) try { peer.destroy(); } catch(e){}
+    peer = new Peer();
+    peer.on('open', () => {
+      conn = peer.connect(PREFIX + code, { reliable:true });
+      conn.on('open', () => conn.send({ t:'join', id:pid, name:naam }));
+      conn.on('data', ontvang);
+      conn.on('close', () => wrap(`<div class="kaart mijnstatus">Verbinding weg.<br><button class="btn" id="opnieuw">Opnieuw verbinden</button></div>`) || ($('#opnieuw').onclick = verbind));
+    });
+    peer.on('error', e => joinScherm(e.type === 'peer-unavailable' ? 'Spel niet gevonden. Klopt de code en staat de TV aan?' : 'Verbinden lukt niet: ' + e.type));
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && naam && (!conn || !conn.open)) verbind(); });
+
+  function ontvang(d){
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'welkom') { kleur = d.kleur; }
+    if (d.t !== 'vraag' && d.t !== 'binnen') verlaat();
+    if (d.t === 'welkom' || d.t === 'lobby') wrap(`<div class="kaart mijnstatus"><span class="groot" style="color:${esc(kleur)}">${esc(naam)}</span>Je doet mee! Wacht tot het spel begint.${d.namen?`<p class="hint">${d.namen.map(esc).join(' · ')}</p>`:''}</div>`);
+    if (d.t === 'wacht') { wachtTekst = d.tekst; wrap(`<div class="kaart mijnstatus">${esc(d.tekst)}</div>${effLabel(d.eff)}`); if (d.eff) Snd.play(HANDICAPS[d.eff]?'handicap':'powerup'); }
+    if (d.t === 'stem') {
+      wrap(`<div class="kaart"><div class="vraagt">Stem op een categorie</div></div><div class="knoppen">${d.cats.map((c,i)=>`<button class="knop c${i}" data-c="${esc(c)}"><span class="l">${LET[i]}</span>${esc(c)}</button>`).join('')}</div>`);
+      document.querySelectorAll('.knop').forEach(b => b.onclick = () => { conn.send({ t:'stem', cat:b.dataset.c }); Snd.play('klik'); document.querySelectorAll('.knop').forEach(x=>{ x.disabled = true; }); b.classList.add('gekozen'); });
+    }
+    if (d.t === 'vraag') vraag(d);
+    if (d.t === 'binnen') { verlaat(); const k = document.querySelectorAll('.knop'); k.forEach((x,i)=>{ x.disabled = true; if (i===gekozen) x.classList.add('gekozen'); }); const s = $('#stat'); if (s) s.innerHTML = `Antwoord binnen in <b>${(d.ms/1000).toFixed(2)} s</b>`; }
+    if (d.t === 'uitslag') {
+      Snd.play(d.kijker ? 'klik' : d.goed ? 'goed' : 'fout');
+      wrap(`<div class="kaart mijnstatus">${d.kijker ? 'Je keek toe.' : d.goed ? `<span class="groot">Goed!</span>Plek ${d.rank} · +${d.plus} punten` : `<span class="groot" style="color:#ff8a8a">Helaas</span>Het was: ${esc(d.juist)}`}
+        <p>${d.winnaar ? (d.jij ? 'Jij was het snelst! Draai aan het rad op de TV.' : esc(d.winnaar) + ' was het snelst.') : 'Niemand had het goed.'}</p><p class="hint">Jouw punten: ${d.pts}</p></div>`);
+    }
+    if (d.t === 'prijs') { Snd.play(d.boost ? 'boost' : 'prijs'); wrap(`<div class="kaart mijnstatus"><span class="groot">${d.jij ? (d.boost?'Superboost!':'Jij!') : esc(d.naam)}</span>${esc(d.tekst)}</div>`); }
+    if (d.t === 'einde') { Snd.play('eind'); wrap(`<div class="kaart mijnstatus"><span class="groot">#${d.pos}</span>${d.pts} punten<p>Kampioen: ${esc(d.kampioen)}</p></div>`); }
+  }
+
+  function vraag(d){
+    vraagNu = d; gekozen = null; verlaat();
+    wrap(`<div class="kaart"><div class="vraagt">${esc(d.tekst)}</div>${effLabel(d.eff)}<div class="balk"><i id="balk"></i></div><div class="mijnstatus" id="stat" style="font-size:17px"></div></div>
+      <div class="knoppen" id="knoppen">${d.opts.map((o,i)=>`<button class="knop c${i}" data-i="${i}" ${d.weg&&d.weg.includes(i)?'disabled style="visibility:hidden"':''}><span class="l">${LET[i]}</span>${esc(o)}</button>`).join('')}</div>`);
+    const t0 = performance.now(), bt = setInterval(() => { const b = $('#balk'); if (!b || vraagNu !== d) return clearInterval(bt); b.style.width = Math.max(0, 100 - (performance.now()-t0)/(d.dur*10)) + '%'; }, 100);
+    document.querySelectorAll('.knop').forEach(b => b.onclick = () => { if (gekozen !== null) return; gekozen = +b.dataset.i; Snd.play('klik'); conn.send({ t:'antw', qid:d.qid, i:gekozen }); document.querySelectorAll('.knop').forEach(x=>x.disabled=true); b.classList.add('gekozen'); });
+    const e = d.eff;
+    if (e === 'ijs') {
+      let n = 7; const o = document.createElement('div'); o.className = 'overlay ijs'; o.innerHTML = `Bevroren!<small>Tik nog <span id="ijsn">7</span> keer</small>`;
+      o.onclick = () => { n--; Snd.play('klik'); if (n <= 0) o.remove(); else o.querySelector('#ijsn').textContent = n; o.style.opacity = .4 + n/12; }; document.body.appendChild(o);
+    }
+    if (e === 'noten') {
+      const blok = document.createElement('div'); blok.className = 'overlay'; document.body.appendChild(blok); let rest = 8;
+      for (let k=0;k<8;k++) { const p = document.createElement('button'); p.className = 'pnoot'; p.setAttribute('aria-label','pepernoot');
+        p.style.left = (5 + Math.random()*70) + 'vw'; p.style.top = (35 + Math.random()*50) + 'vh';
+        p.onclick = () => { p.remove(); Snd.play('klik'); if (--rest === 0) blok.remove(); }; document.body.appendChild(p); }
+    }
+    if (e === 'hussel') { const k = $('#knoppen'); husselT = setInterval(() => { const v = shuffle([0,1,2,3]); k.querySelectorAll('.knop').forEach((b,i)=>b.style.order = v[i]); }, 1100); }
+    if (e === 'traag') { const ks = document.querySelectorAll('.knop'); ks.forEach(b=>b.disabled=true); let s = 4; const st = $('#stat'); st.textContent = `Roetvertraging: ${s}`;
+      const iv = setInterval(() => { s--; if (vraagNu !== d) return clearInterval(iv); if (s<=0) { clearInterval(iv); st.textContent=''; if (gekozen===null) ks.forEach((b,i)=>{ if(!(d.weg&&d.weg.includes(i))) b.disabled=false; }); } else st.textContent = `Roetvertraging: ${s}`; }, 1000); }
+  }
+
+  if (naam && code) { verbind(); wrap('<div class="kaart mijnstatus">Verbinden...</div>'); } else joinScherm();
+}
+}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Sinterquiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* Pakjesavond op het dak: nachtblauw, Sint-rood, goud. Lilita One voor titels, Nunito voor tekst. */
+:root{--nacht:#160d33;--nacht2:#2a1758;--rood:#c8102e;--rood2:#8f0b21;--goud:#f2b632;--creme:#fff4e0;--groen:#2e9e5b;--blauw:#2f6fd6;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 90% at 70% 0%,var(--nacht2),var(--nacht) 60%);color:var(--ink);font:600 17px/1.4 Nunito,system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3,.big{font-family:'Lilita One',Nunito,sans-serif;font-weight:400;letter-spacing:.5px;margin:0;line-height:1.05}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:48px;padding:12px 22px;font-weight:900}
+button:focus-visible,input:focus-visible{outline:4px solid var(--goud);outline-offset:3px}
+.btn{background:var(--goud);color:#2b1400;box-shadow:0 5px 0 #a87412}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a87412}
+.btn.rood{background:var(--rood);color:#fff;box-shadow:0 5px 0 var(--rood2)}
+.btn.licht{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+input,textarea{font:inherit;font-size:18px;width:100%;padding:14px;border-radius:14px;border:3px solid var(--goud);background:var(--creme);color:#2b1400}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Achtergrond: daken, schoorstenen, maan en vallende pepernoten */
+.decor{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.decor svg.daken{position:absolute;left:0;right:0;bottom:0;width:100%;height:28vh}
+.moon{position:absolute;top:6vh;right:7vw;width:12vh;height:12vh;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe8,#f6dc8e 60%,#d9b45a);box-shadow:0 0 60px 20px rgba(246,220,142,.25)}
+.noot{position:absolute;top:-30px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d58a4b,#8a4a1c 70%);animation:val linear infinite;opacity:.85}
+@keyframes val{to{transform:translateY(110vh) rotate(540deg)}}
+main{position:relative;z-index:1}
+</style>
+</head>
+<body>
+<div class="decor" aria-hidden="true">
+  <div class="moon"></div>
+  <svg class="daken" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice">
+    <defs><linearGradient id="dak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2178"/><stop offset="1" stop-color="#0c0720"/></linearGradient></defs>
+    <path fill="url(#dak)" d="M0 300V170l90-70 90 70v-40h30v60l60-50 80 60V120h40v40l90-80 100 90V110h26v40l84-70 110 100v-60l70-60 80 70V90h30v50l100-90 120 110V150l80-50 100 70v130z"/>
+    <g fill="#ffd977" opacity=".9">
+      <rect x="110" y="200" width="22" height="26" rx="3"/><rect x="350" y="180" width="22" height="26" rx="3"/><rect x="560" y="170" width="22" height="26" rx="3"/>
+      <rect x="820" y="190" width="22" height="26" rx="3"/><rect x="1040" y="160" width="22" height="26" rx="3"/><rect x="1270" y="175" width="22" height="26" rx="3"/><rect x="1480" y="195" width="22" height="26" rx="3"/>
+    </g>
+    <g transform="translate(1135 36)">
+      <path d="M-28 52c0-30 10-52 28-62 18 10 28 32 28 62z" fill="#c8102e"/><path d="M-28 52h56v8h-56z" fill="#f2b632"/>
+      <path d="M-3 4h6v34h-6zM-11 14h22v6h-22z" fill="#f2b632"/>
+      <path d="M40 -6c10 0 14 8 10 14M45 8v62" stroke="#f2b632" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </g>
+  </svg>
+</div>
+
+<main id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="vragen.js"></script>
+<link rel="stylesheet" href="spel.css">
+<script src="app.js"></script>
+</body>
+</html>
