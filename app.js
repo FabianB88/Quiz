@@ -107,7 +107,7 @@ function tv(){
     if (d.t === 'kaart' && fase === 'sabotage' && kaarten[id] && !kaarten[id].klaar) { kaartKeus(id, d.keus, d.doel); return; }
     if (d.t === 'stem' && fase === 'stem' && eligible.includes(id) && cats.includes(d.cat)) {
       stemmen[id] = d.cat; Snd.play('klik'); toonStemmen();
-      if (eligible.every(e => stemmen[e] || !isOn(e))) eindStem();
+      if (eligible.some(isOn) && eligible.every(e => stemmen[e] || !isOn(e))) eindStem();
     }
     if (d.t === 'antw' && fase === 'vraag' && cur && d.qid === cur.qid && eligible.includes(id) && !cur.ans[id]) {
       let ms = performance.now() - cur.openAt;
@@ -115,7 +115,7 @@ function tv(){
       cur.ans[id] = { i: Number(d.i), ms };
       send(id, { t:'binnen', ms });
       Snd.play('binnen'); zij();
-      if (eligible.every(e => cur.ans[e] || !isOn(e))) onthul();
+      if (eligible.some(isOn) && eligible.every(e => cur.ans[e] || !isOn(e))) onthul();
     }
   }
 
@@ -151,15 +151,17 @@ function tv(){
         <p class="hint" style="word-break:break-all">${esc(joinUrl())}</p>
       </div><div class="qr" id="qr"></div></div>
       <div class="instel">
-        <label>Vragen <select id="len">${[12,16,20,25,30].map(n=>`<option ${n==S.len?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>Vragen <select id="len">${[12,16,20,25,30,35,40,45,50].map(n=>`<option ${n==S.len?'selected':''}>${n}</option>`).join('')}</select></label>
+        ${bezig ? `<label>Laatst gespeelde vraag <input id="qnr" type="number" min="0" value="${S.qn}" style="width:90px;padding:6px;border-width:2px"></label>` : ''}
         <label>Seconden <select id="dur">${[25,30,35,40,50,60].map(n=>`<option ${n==S.dur?'selected':''}>${n}</option>`).join('')}</select></label>
         <label>Kado's op de stapel <input id="stapel" type="number" min="0" value="${S.stapel}" style="width:100px;padding:6px;border-width:2px"></label>
       </div>
       <p class="hint">Iedereen stemt eerst op een categorie, daarna beantwoordt iedereen de vraag. Goed gaat voor snel. De snelste goede draait aan het rad, en soms krijgt nummer 2 een superboost. Wie achter staat krijgt powerups, de koploper handicaps. Spatiebalk = volgende stap.</p>`,
-      `<button class="btn rood" id="hoofd">${bezig ? `Verder spelen (vraag ${S.qn+1})` : 'Start het spel'}</button>${bezig || lijst().length ? '<button class="btn licht" id="reset">Nieuw spel</button>' : ''}`);
+      `<button class="btn rood" id="hoofd">${bezig ? `Verder spelen (vraag ${S.qn+1})` : 'Start het spel'}</button><span class="hint">${online().length} van ${lijst().length} telefoons verbonden</span><button class="btn licht hidden"></button>${bezig || lijst().length ? '<button class="btn licht" id="reset">Nieuw spel</button>' : ''}`);
     if (S.code) qr(joinUrl(), $('#qr'));
     $('#len').onchange = e => { S.len = +e.target.value; save(); };
     $('#dur').onchange = e => { S.dur = +e.target.value; save(); };
+    if ($('#qnr')) $('#qnr').onchange = e => { S.qn = Math.max(0, Math.min(S.len - 1, +e.target.value||0)); S.rondeAf = true; S.bonusKlaar = false; save(); render(); };
     $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
     $('#hoofd').onclick = () => { if (!S.qn) for (const p of lijst()) if (!isOn(p.id)) delete S.players[p.id]; save(); Snd.play('start'); volgende(); };
     if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
@@ -170,6 +172,12 @@ function tv(){
   const faseNr = () => Math.min(3, Math.floor((S.qn-1) / (S.len/4)));
   function volgende(){
     clearInterval(timer);
+    if (!online().length && lijst().length) {
+      fase = 'wachtspelers';
+      scherm(`<div class="aankondig"><h2>Wachten op spelers...</h2><p style="font-size:22px">Nog geen telefoon verbonden. Laat iedereen de pagina op de telefoon even openen of verversen.</p></div>`, `<button class="btn" id="hoofd">Opnieuw proberen</button>`);
+      $('#hoofd').onclick = volgende; setTimeout(() => { if (fase === 'wachtspelers' && online().length) volgende(); }, 3000);
+      return;
+    }
     if (S.qn >= S.len) return einde();
     S.qn++; S.rondeAf = false; save(); cur = null; effecten = {}; stemmen = {};
     const ps = online().length ? online() : lijst();
@@ -309,8 +317,8 @@ function tv(){
       if (b) b.style.width = Math.max(0, over/sec*100) + '%';
       const s = Math.ceil(over); if (tikken && s !== vorige && s <= 5 && s > 0) Snd.play(s<=3?'tok':'tik'); vorige = s;
       if (over <= 0) { clearInterval(timer); klaar(); return; }
-      if (fase === 'vraag' && cur && eligible.every(e => cur.ans[e] || !isOn(e))) { clearInterval(timer); onthul(); }
-      else if (fase === 'stem' && eligible.every(e => stemmen[e] || !isOn(e))) { clearInterval(timer); eindStem(); }
+      if (fase === 'vraag' && cur && eligible.some(isOn) && eligible.every(e => cur.ans[e] || !isOn(e))) { clearInterval(timer); onthul(); }
+      else if (fase === 'stem' && eligible.some(isOn) && eligible.every(e => stemmen[e] || !isOn(e))) { clearInterval(timer); eindStem(); }
     }, 100);
   }
 
@@ -405,8 +413,7 @@ function tv(){
     bcast(p => ({ t:'prijs', naam:t.p.name, tekst:pr.lang, jij:p.id===t.id, boost:true }));
   }
 
-  function einde(){
-    fase = 'einde';
+  function bonussen(){
     const ps0 = lijst();
     const prijs = (titel, uitleg, pts, waarde, beter) => {
       const kand = ps0.filter(p => waarde(p) != null);
@@ -415,7 +422,7 @@ function tv(){
       const wie = kand.filter(p => waarde(p) === best);
       return { titel, uitleg, pts, wie, best };
     };
-    const awards = [
+    return [
       prijs('Meeste rad-winst', 'Vaakst als snelste goed', 3000, p => p.wins || null, (a,b)=>a>b),
       prijs('Kennisbank', 'Meeste vragen goed', 2500, p => p.goed || null, (a,b)=>a>b),
       prijs('Snelste vinger', 'Snelste goede antwoord van de avond', 750, p => p.snel && p.snel < 1e9 ? Math.round(p.snel) : null, (a,b)=>a<b),
@@ -423,6 +430,10 @@ function tv(){
       prijs('Saboteur', 'Meeste handicaps gegooid', 1500, p => p.gegooid || null, (a,b)=>a>b),
       prijs('Pechvogel', 'Vaakst een handicap gekregen', 2500, p => p.geraakt || null, (a,b)=>a>b),
     ].filter(Boolean);
+  }
+  function einde(){
+    fase = 'einde';
+    const awards = bonussen();
     if (!S.bonusKlaar) { for (const a of awards) for (const p of a.wie) S.players[p.id].pts += a.pts; S.bonusKlaar = true; save(); }
     const ps = lijst().sort((a,b)=>b.pts-a.pts);
     scherm(`<div class="aankondig"><h2>Bonuspunten!</h2>
@@ -453,6 +464,17 @@ function tv(){
     const id = b.dataset.weg; try { conns[id] && conns[id].send({ t:'reset' }); } catch(x){}
     delete S.players[id]; delete laatste[id]; save(); bcast(lobbyMsg); render();
   });
+  // Eenmalig: 30 vragen wordt 35 (en een per ongeluk bereikt einde terugdraaien)
+  if (!S.v3) {
+    S.v3 = 1;
+    if (S.len === 30) {
+      S.len = 35;
+      if (S.bonusKlaar) { for (const a of bonussen()) for (const p of a.wie) S.players[p.id].pts = Math.max(0, S.players[p.id].pts - a.pts); S.bonusKlaar = false; }
+      if (S.qn > 30) S.qn = 30;
+      S.rondeAf = true;
+    }
+    save();
+  }
   render(); verbind();
 }
 
