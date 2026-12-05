@@ -183,3 +183,41 @@ window.FASE_NAMEN = ['Opwarmertje','Het wordt spannend','Grote kado-ronde','Fina
 // Muziek als gewone vragen (zonder afspelen): raad het jaar
 MUZIEK.forEach(m => VRAGEN.push({ c:'Muziek', q:`In welk jaar kwam "${m.s}" van ${m.r} uit?`, a:m.a }));
 window.MUZIEK = [];
+
+// Extra set (achteraan, zodat al gestelde vragen hun nummer houden)
+VRAGEN.push(
+  {c:'Wereld', q:'Welke rivier stroomt door Parijs?', a:['Seine','Loire','Rhône','Marne']},
+  {c:'Wereld', q:'Wat is de hoofdstad van Portugal?', a:['Lissabon','Porto','Madrid','Faro']},
+  {c:'Wereld', q:'In welke stad staat het Colosseum?', a:['Rome','Athene','Napels','Florence']},
+  {c:'Nederland', q:'Wat is de hoofdstad van Friesland?', a:['Leeuwarden','Sneek','Heerenveen','Drachten']},
+  {c:'Nederland', q:'Wat is het grootste meer van Nederland?', a:['IJsselmeer','Markermeer','Veluwemeer','Grevelingenmeer']},
+  {c:'Nederland', q:'Welke dijk scheidt het IJsselmeer van de Waddenzee?', a:['Afsluitdijk','Houtribdijk','Deltadijk','Zuiderdijk']},
+  {c:'Wetenschap', q:'Wat is het scheikundige symbool van goud?', a:['Au','Go','Gd','Ag']},
+  {c:'Wetenschap', q:'Bij hoeveel graden Celsius kookt water op zeeniveau?', a:['100','90','120','80']},
+  {c:'Wetenschap', q:'Welke planeet wordt de rode planeet genoemd?', a:['Mars','Venus','Jupiter','Mercurius']},
+  {c:'Wetenschap', d:2, q:'Wat is het grootste orgaan van het menselijk lichaam?', a:['Huid','Lever','Longen','Darmen']},
+  {c:'Dieren', q:'Hoe noem je een groep wolven?', a:['Roedel','Kudde','Zwerm','School']},
+  {c:'Dieren', q:'Wat is het grootste landdier?', a:['Afrikaanse olifant','Neushoorn','Nijlpaard','Giraf']},
+  {c:'Dieren', d:2, q:'Hoeveel poten heeft een kreeft?', a:['10','8','6','12']},
+  {c:'Sint', q:'Wat zit er in een banketletter?', a:['Amandelspijs','Marsepein','Chocolade','Jam']},
+  {c:'Sint', q:'Wat stop je traditioneel in je schoen voor het paard van Sinterklaas?', a:['Een wortel','Een appel','Hooi','Een suikerklontje']},
+  {c:'Eten & drinken', d:2, q:'Uit welke stad komt de stroopwafel oorspronkelijk?', a:['Gouda','Utrecht','Leiden','Delft']},
+  {c:'Eten & drinken', q:'Van welke groente wordt zuurkool gemaakt?', a:['Witte kool','Rode kool','Spitskool','Boerenkool']},
+  {c:'Eten & drinken', q:'Welk fruit zit in een tarte tatin?', a:['Appel','Peer','Pruim','Abrikoos']},
+  {c:'Film & tv', q:'Hoe heet de leeuw in De Leeuwenkoning?', a:['Simba','Nala','Mufasa','Scar']},
+  {c:'Film & tv', q:'Welke acteur speelt James Bond in Casino Royale uit 2006?', a:['Daniel Craig','Pierce Brosnan','Sean Connery','Roger Moore']},
+  {c:'Film & tv', d:2, q:'In welke fictieve plaats speelt Goede tijden, slechte tijden zich af?', a:['Meerdijk','Wisseloord','Duinrade','Oud-Maasdam']},
+  {c:'Sport', q:'Hoeveel spelers per team staan er in het veld bij volleybal?', a:['6','5','7','8']},
+  {c:'Sport', q:'Bij welke sport win je de Stanley Cup?', a:['IJshockey','Honkbal','Golf','American football']},
+  {c:'Geschiedenis', q:'In welk jaar zette de eerste mens voet op de maan?', a:['1969','1965','1972','1959']},
+  {c:'Geschiedenis', q:'Wie kroonde zich in 1804 tot keizer van Frankrijk?', a:['Napoleon Bonaparte','Lodewijk XIV','Karel de Grote','Lodewijk XVI']},
+  {c:'Kerst & winter', q:'Onder welke plant kus je met kerst?', a:['Maretak','Hulst','Klimop','Den']},
+  {c:'Kerst & winter', q:'Hoe heet de versiering bovenin de kerstboom vaak?', a:['Piek','Punt','Kroon','Spits']},
+  {c:'Taal', q:'Hoeveel klinkers zitten er in het woord "Sinterklaas"?', a:['4','3','5','6']},
+  {c:'Taal', q:'Wat betekent "déjà vu" letterlijk?', a:['Al gezien','Nooit gezien','Tot ziens','Opnieuw beginnen']},
+  {c:'Muziek', q:'Uit hoeveel leden bestond The Beatles?', a:['4','3','5','6']},
+  {c:'Muziek', q:'Wie wordt de "King of Pop" genoemd?', a:['Michael Jackson','Elvis Presley','Prince','Justin Timberlake']},
+  {c:'Muziek', q:'Wie was de zanger van Queen?', a:['Freddie Mercury','Brian May','David Bowie','Elton John']},
+  {c:'Allerlei', q:'Hoeveel nullen heeft een miljoen?', a:['6','5','7','9']},
+  {c:'Allerlei', q:'Hoeveel minuten zitten er in een halve dag?', a:['720','600','360','1200']},
+);

@@ -165,7 +165,7 @@ function tv(){
     $('#stapel').onchange = e => { S.stapel = Math.max(0, +e.target.value||0); save(); };
     $('#hoofd').onclick = () => { if (!S.qn) for (const p of lijst()) if (!isOn(p.id)) delete S.players[p.id]; save(); Snd.play('start'); volgende(); };
     if ($('#reset')) $('#reset').onclick = () => { if (!$('#reset').dataset.z) { $('#reset').dataset.z=1; $('#reset').textContent='Zeker weten? Klik nog eens'; return; }
-      S.qn=0; S.used={}; S.rondeAf=true; S.bonusKlaar=false; for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
+      S.qn=0; S.rondeAf=true; S.bonusKlaar=false; /* S.used blijft: nieuw spel krijgt alleen nieuwe vragen */ for (const id in conns) { try { conns[id].send({ t:'reset' }); } catch(e){} } S.players={}; for (const k in laatste) delete laatste[k]; S.code = maakCode(); pogingen = 99; try { peer.destroy(); } catch(e){} save(); verbind(); render(); };
   }
 
   // ---------- Rondes ----------
