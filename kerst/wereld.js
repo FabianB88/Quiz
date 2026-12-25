@@ -1,6 +1,7 @@
 // De 3D-wereld van Sterrenburcht: zaal, spelers, deuren, trap en toverkunst. Kent geen spelregels; host.js stuurt aan.
 import * as T from './lib/drie.js';
 import { maakToverij } from './toverij.js';
+import { maakSfeer } from './sfeer.js';
 const V3 = T.Vector3, lerp = (a, b, t) => a + (b - a) * t, klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glad = (t) => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a);
 const veer = (t) => 1 - Math.cos(t * 7.5) * Math.exp(-t * 5);
 
@@ -39,9 +40,10 @@ export async function maakWereld(canvas, op = {}) {
   const NK = 44, ks = zaal.getObjectByName('kaars'), kaarsen = (ks.isMesh ? [ks] : ks.children).map((m) => { const vlam = m.material === gloed, o = new T.InstancedMesh(m.geometry, new T.MeshBasicMaterial({ vertexColors: true, fog: false }), NK); o.material.color.set(vlam ? '#ffd9a0' : '#ffe2b8').multiplyScalar(vlam ? 3 : 1.5); o.frustumCulled = false; S.add(o); return o; }), kp = Array.from({ length: NK }, (_, i) => ({ x: rnd(-8.6, 8.6), y: rnd(4.6, 8.3), z: rnd(-7.6, 2.5), f: rnd(0, 6), s: rnd(1.0, 1.5) })), mx = new T.Matrix4(), q0 = new T.Quaternion(), v1 = new V3(), v2 = new V3();
   // figuren
   const spelers = new Map(), DIER = {}; for (const g of fig.children) DIER[g.name] = g;
-  const figuur = (dier) => { const o = (DIER[dier] || DIER.vos).clone(true), d = {}; for (const c of [...o.children]) d[c.name.split('_').pop()] = c; for (const n of ['ogen', 'hoed']) if (d[n]) d.hoofd.attach(d[n]); for (const c of Object.values(d)) c.userData.r = c.rotation.clone(); const g = new T.Group(); g.add(o); S.add(g); return { g, o, d, f: rnd(0, 9), doe: 'rust', t0: -9, knip: rnd(1, 5), doel: new V3(), kijk: 0, schaal: 1, mod: {}, m: 1, kp: 0, dr: 0 }; };
+  const figuur = (dier) => { const o = (DIER[dier] || DIER.vos).clone(true), d = {}; for (const c of [...o.children]) d[c.name.split('_').pop()] = c; for (const n of ['ogen', 'hoed']) if (d[n]) d.hoofd.attach(d[n]); for (const c of Object.values(d)) c.userData.r = c.rotation.clone(); const g = new T.Group(); g.add(o); S.add(g); return { g, o, d, f: rnd(0, 9), doe: 'rust', t0: -9, knip: rnd(1, 5), doel: new V3(), kijk: 0, schaal: 1, gril: rnd(4, 14), wind: 0, mod: {}, m: 1, kp: 0, dr: 0 }; };
   const weg = (s) => { tv.vergeet(s); S.remove(s.g); }, tv = maakToverij({ T, S, spat });
   const vlok = figuur('vlok'); vlok.g.position.set(-6.6, .09, -1.2); vlok.doel.copy(vlok.g.position); vlok.kijk = .42; vlok.schaal = 1.32;
+  const sfeer = maakSfeer({ T, S, spat, los: tv.los, spelers, vlok, licht: zon });
   let t = 0; const nu = () => t; const doe = (s, wat) => { if (s) { s.doe = wat; s.t0 = t; } };
   function beweeg(s, dt) {
     const { g, o, d, mod } = s, e = t - s.t0, w = mod.stil && s.doe !== 'geraakt' ? 'stil' : s.doe, a = mod.stil ? s.f : t * 2.1 + s.f; let y = 0, ry = 0, rx = 0, hx = .025 * Math.sin(a * .7), hz = .035 * Math.sin(a * .5), al = .06 * Math.sin(a), ar = .06 * Math.sin(a + 1), sy = 1 + .012 * Math.sin(a), axl = 0, axr = 0;
@@ -54,6 +56,11 @@ export async function maakWereld(canvas, op = {}) {
     if (w === 'denk') { hz += .15 * Math.sin(t * .9 + s.f); hx -= .10; axl = -.95; al = -.42; }
     if (w === 'groet') { const b = Math.min(1, e * 4) * (1 - klem((e - 1.6) * 3)); al = (2.35 + .35 * Math.sin(e * 13)) * b; hz += .10 * b; eind(2); }
     if (w === 'praat') { hx += .055 * Math.sin(e * 11); hz += .05 * Math.sin(e * 5); axr = -.35 - .25 * Math.sin(e * 3.1); al = .35 + .22 * Math.sin(e * 3.7); y = .025 * Math.abs(Math.sin(e * 8)); eind(2.8); }
+    if (w === 'dans') { const b = Math.min(1, e * 4) * (1 - klem((e - 2.6) * 3)); ry = .75 * Math.sin(e * 6.5) * b; y = .16 * Math.abs(Math.sin(e * 6.5)) * b; al = (.9 + .7 * Math.sin(e * 6.5)) * b; ar = (-.9 + .7 * Math.sin(e * 6.5)) * b; hz += .2 * Math.sin(e * 6.5) * b; eind(3); }
+    if (w === 'rondje') { const q = klem(e / .75); ry = 6.283 * glad(q); y = .42 * Math.sin(q * Math.PI); al = 1.3 * Math.sin(q * Math.PI); ar = -al; eind(.8); }
+    if (w === 'kijk') { const b = Math.sin(klem(e / 2) * Math.PI); hz += .1 * b; ry += .5 * Math.sin(e * 3.1) * b; axr = -1.5 * b; ar = -.15 * b; eind(2); }
+    if (s.wind > 0) { s.wind -= dt; hz += .22 + .07 * Math.sin(t * 17 + s.f); rx -= .02; o.rotation.z = .17 + .04 * Math.sin(t * 13 + s.f); al -= .5; ar -= .6; }
+    if (w === 'rust' && !mod.stil && vorm === 'rij' && (s.gril -= dt) < 0) { s.gril = rnd(6, 17); doe(s, ['rondje', 'kijk', 'groet', 'dans', 'kijk'][Math.floor(rnd(0, 5))]); }
     // lopen of springen naar de plek
     const v = v1.copy(s.doel).sub(g.position), af = v.length(); if (s.sprong) { const k = klem((t - s.sprong.t) / s.sprong.d); g.position.lerpVectors(s.sprong.van, s.doel, glad(k)); y += Math.sin(k * Math.PI) * s.sprong.h; al = 1.2 * Math.sin(k * Math.PI); ar = -al; if (k >= 1) { s.sprong = null; spat(v2.copy(g.position).setY(g.position.y + .1), '#dff0ff', 12, 1.4, .5); } } else if (af > .02) { g.position.addScaledVector(v, Math.min(1, dt * 3.2, dt * 5.2 / af)); s.loop = af > .35 ? Math.atan2(v.x, v.z) : null; if (af > .15) { y += Math.abs(Math.sin(t * 11 + s.f)) * .13; o.rotation.z = .07 * Math.sin(t * 11 + s.f); } } else { o.rotation.z *= .9; s.loop = null; }
     s.knip -= dt; if (d.ogen) d.ogen.scale.y = s.knip < .13 ? .1 : 1; if (s.knip < 0) s.knip = rnd(1.8, 5.5); s.m = lerp(s.m, mod.maat || 1, Math.min(1, dt * 7)); s.kp = lerp(s.kp, mod.kop ? 1 : 0, Math.min(1, dt * 5)); s.dr = mod.draai ? s.dr + dt * mod.draai : lerp(s.dr % 6.283, 0, Math.min(1, dt * 5)); y += (mod.hoog || 0) + s.kp * (2.25 + .08 * Math.sin(t * 2));
@@ -66,9 +73,9 @@ export async function maakWereld(canvas, op = {}) {
   // rij, deuren, trap, podium
   let vorm = 'rij', deuren = [], trap = null, voetstuk = [], TREDEN = 10; const lijst = () => [...spelers.values()];
   const plekken = () => { const A = lijst(), n = A.length, b = Math.min(1.62, 12.4 / Math.max(1, n)); if (vorm === 'rij') A.forEach((s, i) => { s.doel.set((i - (n - 1) / 2) * b, .09, 3.6 - .35 * Math.cos((i - (n - 1) / 2) * .5)); s.kijk = -(i - (n - 1) / 2) * .05; s.schaal = n > 7 ? .86 : 1; }); };
-  const W = {
+  const W = { ...sfeer, uitslagSfeer(uit) { let n = 0; for (const [id, u] of Object.entries(uit)) { if (u.goed) sfeer.goed(id, u.eerste); else sfeer.mis(id, .25 + .16 * n++); } },
     T, spelers, doe: (id, wat) => doe(id === 'vlok' ? vlok : spelers.get(id), wat), shot, schud: (k = .15) => { schud = k; },
-    zetSpelers(P) { for (const [id, s] of spelers) { const p = P.find((q) => q.id === id); if (!p || p.dier !== s.dier) { weg(s); spelers.delete(id); } } const oud = new Map(spelers); spelers.clear(); for (const p of P) { let s = oud.get(p.id); if (!s) { s = figuur(p.dier); s.dier = p.dier; s.g.position.set(rnd(-6, 6), .09, 6.5); s.g.scale.setScalar(.01); s.nieuw = 1; } spelers.set(p.id, s); } plekken(); for (const s of spelers.values()) if (s.nieuw) { s.nieuw = 0; s.g.position.copy(s.doel); doe(s, 'groet'); spat(v2.copy(s.doel).setY(1), ['#ffe08a', '#9fd8ff', '#ff9ad0'], 50, 3, .9); } if (trap) W.trap(trap.pos, true); },
+    zetSpelers(P) { for (const [id, s] of spelers) { const p = P.find((q) => q.id === id); if (!p || p.dier !== s.dier) { weg(s); spelers.delete(id); } } const oud = new Map(spelers); spelers.clear(); for (const p of P) { let s = oud.get(p.id); if (!s) { s = figuur(p.dier); s.dier = p.dier; s.g.position.set(rnd(-6, 6), .09, 6.5); s.g.scale.setScalar(.01); s.nieuw = 1; } spelers.set(p.id, s); } plekken(); for (const s of spelers.values()) if (s.nieuw) { s.nieuw = 0; s.g.position.copy(s.doel).setY(7.5); s.g.scale.setScalar(s.schaal); s.sprong = { van: s.g.position.clone(), t, d: .75, h: 0 }; setTimeout(() => { doe(s, 'groet'); spat(v2.copy(s.doel).setY(.2), ['#ffffff', '#dfe8ff'], 46, 3.2, .8, -5); }, 760); spat(v2.copy(s.doel).setY(1), ['#ffe08a', '#9fd8ff', '#ff9ad0'], 50, 3, .9); } if (trap) W.trap(trap.pos, true); },
     /// Schermpositie (0..1) boven of onder een figuur.
     plek(id, h = 0) { const s = id === 'vlok' ? vlok : spelers.get(id); if (!s) return null; v1.copy(s.g.position); v1.y += h * s.schaal; v1.project(C); return { x: (v1.x + 1) / 2, y: (1 - v1.y) / 2, weg: s.g.scale.x < .35 }; },
     punt(x, y, z) { v1.set(x, y, z).project(C); return { x: (v1.x + 1) / 2, y: (1 - v1.y) / 2 }; },
