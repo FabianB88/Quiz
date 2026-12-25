@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sterrenburcht: kijk even mee</title>
+<meta name="description" content="De grote kerstquiz in 3D. Speel samen op de tv, met je telefoon als toverstaf. Gratis, zonder app en zonder account.">
+<meta property="og:type" content="website"><meta property="og:title" content="Sterrenburcht, de grote kerstquiz in 3D"><meta property="og:description" content="Samen op de tv, met je telefoon als toverstaf. Gratis, zonder app.">
+<meta property="og:url" content="https://fabianb88.github.io/Quiz/kerst/kijk/"><meta property="og:image" content="https://fabianb88.github.io/Quiz/kerst/kijk/voorbeeld.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../beeld/vlok.webp">
+<style>
+@font-face{font-family:Titel;src:url(../letter/Cinzel-latin.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:Lees;src:url(../letter/Nunito-latin.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+*{box-sizing:border-box;margin:0}html,body{height:100%}body{background:#0e0b33;color:#fff;font:600 1.1rem/1.45 Lees,system-ui,sans-serif;overflow:hidden}
+#rol{display:flex;height:100dvh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}#rol::-webkit-scrollbar{display:none}
+section{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:grid;grid-template-columns:minmax(0,2.35fr) minmax(250px,1fr);align-items:center;gap:clamp(24px,5.5vw,100px);padding:clamp(16px,4vh,50px) clamp(20px,4vw,80px) 84px;overflow:hidden;isolation:isolate}
+section::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--b) center/cover}
+.beeld{position:relative;justify-self:center;width:min(100%,calc((100dvh - 150px)*1.778))}.scherm{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;border:5px solid #1d1750;box-shadow:0 24px 70px #000a,0 0 0 2px #ffd77a66}
+.tel{position:absolute;right:-6.5%;bottom:-6%;width:19%;border-radius:9% / 4.3%;border:5px solid #0a0826;box-shadow:0 14px 40px #000c,0 0 0 2px #ffffff44;display:block}
+h1,h2{font-family:Titel,serif;font-weight:900;line-height:1.08;color:#ffd77a;text-shadow:0 3px 14px #000a;text-wrap:balance}h1{font-size:clamp(2.1rem,4.6vw,4.4rem)}h2{font-size:clamp(1.7rem,3.3vw,3.1rem)}.tekst p{margin-top:.7em;font-size:clamp(1.05rem,1.45vw,1.45rem);text-shadow:0 2px 8px #000c;text-wrap:pretty}
+.vol{grid-template-columns:1fr;align-items:end;text-align:center;padding-bottom:clamp(90px,15vh,150px)}.vol::before{background-position:center 40%}.vol::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#0e0b3300 38%,#0e0b33f2 88%)}
+.mee{grid-template-columns:1fr;justify-items:center;text-align:center}.mee ol{list-style:none;padding:0;margin:1.2em 0 1.5em;display:grid;gap:.6em;text-align:left}.mee li{background:#ffffff1a;border:2px solid #ffffff30;border-radius:16px;padding:.65em 1.1em;font-size:clamp(1.02rem,1.5vw,1.3rem)}.mee li b{color:#ffd77a}
+.knop{display:inline-block;background:linear-gradient(#ffe69a,#f2b134);color:#3a2100;font:900 1.2rem Lees;text-decoration:none;border:0;border-radius:16px;padding:.75em 1.5em;box-shadow:0 5px 0 #a8701a,0 14px 30px #0008;cursor:pointer;margin:.25em}.knop.stil{background:#ffffff22;color:#fff;box-shadow:0 0 0 2px #ffffff55}
+#nav{position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:14px;pointer-events:none}#nav>*{pointer-events:auto}#nav button.pijl{width:50px;height:50px;border-radius:50%;border:2px solid #ffd77a88;background:#120f38d9;color:#ffd77a;font-size:1.4rem;cursor:pointer}#nav button.pijl:disabled{opacity:.3}
+#stip{display:flex;gap:0}#stip button{width:22px;height:34px;padding:0;border:0;background:none;cursor:pointer}#stip button::before{content:'';display:block;width:9px;height:9px;margin:auto;border-radius:50%;background:#ffffff66;transition:.2s}#stip button[aria-current=true]::before{background:#ffd77a;transform:scale(1.5)}:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:10px}
+@media (max-aspect-ratio:11/10){section{grid-template-columns:1fr;align-content:center;gap:clamp(26px,5.5vh,54px);padding:20px 18px 86px;text-align:center}.beeld{width:100%}.tel{width:22%;right:-1.5%;bottom:-13%}.vol{align-content:end}.vol::before{background-position:center}#stip button{width:17px}.tekst p{font-size:1.12rem}h2{font-size:clamp(1.7rem,7.4vw,2.7rem)}h1{font-size:clamp(2rem,9.6vw,3.6rem)}}
+.plaat #nav{display:none}.plaat section{padding-bottom:26px}
+@media (prefers-reduced-motion:no-preference){#rol{scroll-behavior:smooth}}
+</style></head>
+<body>
+<main id="rol" tabindex="0" aria-label="Voorproefje van Sterrenburcht"></main>
+<nav id="nav" aria-label="Bladeren"><button class="pijl" id="terug" aria-label="Vorige">◀</button><div id="stip"></div><button class="pijl" id="verder" aria-label="Volgende">▶</button></nav>
+<script>
+const P = [
+  { vol: 1, b: 'kasteel', t: 'Sterrenburcht', p: 'De grote kerstquiz in 3D. Samen op de tv, met je telefoon als toverstaf.' },
+  { b: 'deuren', t: 'Kies een deur', p: 'Kies stiekem een onderwerp. Daarna loopt iedereen naar zijn eigen deur. Welke gaat er open?' },
+  { b: 'vraag', tel: 't-vraag', t: 'Weet jij het?', p: 'Meer dan 800 vragen over muziek, films, dieren, de Romeinen en nog veel meer. Van makkelijk tot pittig.' },
+  { b: 'storm', t: 'Betover elkaar', p: 'Bedelf je broer onder de sneeuw, laat oma rondtollen of verstop je achter een ijsschild.' },
+  { b: 'winkel', tel: 't-winkel', t: 'Shop in de toverwinkel', p: 'Spaar munten en koop een inhaalbezem, een scherpe toverstaf of een spreuk.' },
+  { b: 'slee', tel: 't-slee', t: 'Van de berg af', p: 'Tussendoor speel je minigames. Stuur je slee langs de bomen en grijp de cadeaus.' },
+  { b: 'pakjes', t: 'Vang de pakjes', p: 'Professor Vlok strooit vanuit zijn vliegende slee. Pas op voor de kolen!' },
+  { b: 'schotsen', t: 'Spring op tijd', p: 'Lees goed, spring naar de juiste kleur en blijf droog.' },
+  { b: 'speeltuin', tel: 't-tuin', t: 'Even pauze?', p: 'Glijbanen, een trampoline en sneeuwballen. Wie wacht, speelt gewoon door.' },
+  { b: 'podium', t: 'Wie wint de kroon?', p: 'Beklim de toverstrap en word winterkampioen van Sterrenburcht.' },
+];
+const rol = document.querySelector('#rol'), stip = document.querySelector('#stip');
+rol.innerHTML = P.map((s, i) => `<section class="${s.vol ? 'vol' : ''}" style="--b:url(${s.b}${s.vol ? '' : '-w'}.jpg)" aria-label="${i + 1} van ${P.length + 1}">${s.vol ? '' : `<div class="beeld"><img class="scherm" src="${s.b}.jpg" alt="${s.t}: beeld uit het spel" ${i > 1 ? 'loading="lazy"' : ''}>${s.tel ? `<img class="tel" src="${s.tel}.jpg" alt="Zo ziet het er op je telefoon uit" ${i > 1 ? 'loading="lazy"' : ''}>` : ''}</div>`}<div class="tekst"><${s.vol ? 'h1' : 'h2'}>${s.t}</${s.vol ? 'h1' : 'h2'}><p>${s.p}</p></div></section>`).join('') + `<section class="mee" style="--b:url(kasteel-w.jpg)" aria-label="Meespelen"><div><h2>Speel het vanavond nog</h2><ol><li><b>1.</b> Open het spel op een laptop, liefst aan de tv</li><li><b>2.</b> Scan de code met je telefoon</li><li><b>3.</b> Kies je tovenaar en start</li></ol><p style="margin-bottom:1em">Gratis, zonder app en zonder account.</p><a class="knop" href="../?scherm">Start het spel</a><button class="knop stil" id="deel">Deel met vrienden</button></div></section>`;
+const L = [...rol.children]; stip.innerHTML = L.map((_, i) => `<button aria-label="Naar plaatje ${i + 1}"></button>`).join(''); let nu = 0;
+const naar = (i) => rol.scrollTo({ left: Math.max(0, Math.min(L.length - 1, i)) * rol.clientWidth }), wijs = () => { nu = Math.round(rol.scrollLeft / rol.clientWidth); [...stip.children].forEach((b, i) => b.setAttribute('aria-current', i === nu)); terug.disabled = !nu; verder.disabled = nu === L.length - 1; };
+const terug = document.querySelector('#terug'), verder = document.querySelector('#verder'); terug.onclick = () => naar(nu - 1); verder.onclick = () => naar(nu + 1); [...stip.children].forEach((b, i) => { b.onclick = () => naar(i); }); rol.addEventListener('scroll', wijs, { passive: true });
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); naar(nu + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); naar(nu - 1); } }); addEventListener('resize', () => rol.scrollTo({ left: nu * rol.clientWidth, behavior: 'instant' }));
+document.querySelector('#deel').onclick = async (e) => { const url = location.href.split(/[?#]/)[0], k = e.currentTarget; try { if (navigator.share) return await navigator.share({ title: 'Sterrenburcht', text: 'Kijk, dit moeten we samen spelen!', url }); await navigator.clipboard.writeText(url); k.textContent = 'Link gekopieerd ✓'; } catch (x) { if (x.name !== 'AbortError') k.textContent = url; } };
+if (location.search.includes('plaat')) document.body.classList.add('plaat'); wijs();
+</script></body></html>
