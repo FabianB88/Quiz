@@ -88,7 +88,7 @@ for (let i = 0; i < V.length; i++) for (let k = i + 1; k < alles.length; k++) {
 // Speciale rondes
 const K = nieuw.KOPPEL || [], S = nieuw.SORTEER || [], G = nieuw.SCHAT || [];
 if (K.length !== 12) fout(`KOPPEL heeft ${K.length} rondes in plaats van 12`);
-if (S.length !== 12) fout(`SORTEER heeft ${S.length} rondes in plaats van 12`);
+if (S.length < 12) fout(`SORTEER heeft ${S.length} rondes, minstens 12 nodig`);
 if (G.length !== 20) fout(`SCHAT heeft ${G.length} vragen in plaats van 20`);
 for (const [naam, lijst] of [['KOPPEL', K.map(k => k.t)], ['SORTEER', S.map(s => s.t)], ['SCHAT', G.map(g => g.q)]])
   dubbel(lijst).forEach(d => fout(`${naam}: dubbele titel of vraag "${d}"`));

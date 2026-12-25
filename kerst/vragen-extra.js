@@ -210,3 +210,25 @@ window.VRAGEN = (window.VRAGEN || []).concat([
   {c:['Computers & internet'], q:'Met wie begon Steve Jobs in 1976 het bedrijf Apple?', a:['Steve Wozniak','Bill Gates','Paul Allen','Mark Zuckerberg'], w:'Ronald Wayne deed ook mee, maar stapte na twaalf dagen weer uit.'},
   {c:['Computers & internet','Jaren 80 & 90'], q:'Welk jaartal konden oude computers door de millenniumbug zien in plaats van 2000?', a:['1900','1000','1970','1999'], w:'Ze bewaarden jaartallen met maar twee cijfers. Uiteindelijk ging er weinig mis.'},
 ]);
+
+// Meer sorteerrondes: [vraag, links, rechts, items links, items rechts]
+(window.SORTEER ||= []).push(...[
+  ['Zit dit lichaamsdeel onder of boven je middel?', 'Onder', 'Boven', 'Knie,Enkel,Kuit,Scheenbeen,Hiel,Dijbeen', 'Schouder,Kaak,Borstbeen,Sleutelbeen,Oorlel,Slokdarm'],
+  ['Ligt deze stad onder of boven Utrecht op de kaart?', 'Onder', 'Boven', 'Eindhoven,Maastricht,Breda,Middelburg,Nijmegen,Den Bosch', 'Groningen,Leeuwarden,Zwolle,Amsterdam,Alkmaar,Assen'],
+  ['Zwaarder of lichter dan een volwassen mens?', 'Zwaarder', 'Lichter', 'Nijlpaard,Walrus,IJsbeer,Giraffe,Koe,Neushoorn', 'Hermelijn,Kerkuil,Haas,Egel,Kat,Eekhoorn'],
+  ['Warmer of kouder dan 100 graden?', 'Warmer', 'Kouder', 'Oppervlak van de zon,Gloeiende lava,Kaarsvlam,Pizzaoven,Smeltend goud,Brandend kampvuur', 'Smeltend ijs,Warm bad,Smeltende chocola,Koorts,Zomerdag in Spanje,Verse thee in je mok'],
+  ['Planeet of Griekse god?', 'Planeet', 'God', 'Saturnus,Jupiter,Venus,Mercurius,Neptunus,Aarde', 'Zeus,Ares,Hermes,Apollo,Poseidon,Hades'],
+  ['Disneyfiguur of attractie in de Efteling?', 'Disney', 'Efteling', 'Simba,Dumbo,Mulan,Olaf,Bambi,Goofy', 'Baron 1898,Python,Droomvlucht,Fata Morgana,Villa Volta,Vogel Rok'],
+  ['Rivier of berg?', 'Rivier', 'Berg', 'Amazone,Donau,Mekong,Theems,Loire,Nijl', 'Mont Blanc,Kilimanjaro,Matterhorn,Elbroes,Mount Everest,Olympus'],
+  ['Meer of minder dan 100?', 'Meer', 'Minder', 'Botten in je lichaam,Dagen in een jaar,Minuten in twee uur,Treden van de Domtoren,Eiffeltoren in meters,Centimeters in 2 meter', 'Toetsen op een piano,Weken in een jaar,Kaarten in een spel,Nederlandse provincies,Vakjes op schaakbord,Jaren in halve eeuw'],
+  ['Ouder of jonger dan de Eiffeltoren?', 'Ouder', 'Jonger', 'Colosseum,Big Ben,Vrijheidsbeeld,Chinese Muur,Taj Mahal,Notre-Dame', 'Euromast,Sydney Opera House,Erasmusbrug,Atomium,Empire State Building,Golden Gate Bridge'],
+  ['Kan deze vogel vliegen?', 'Ja', 'Nee', 'Zwaluw,Flamingo,Adelaar,Zwaan,Albatros,Ooievaar', 'Pinguïn,Struisvogel,Emoe,Kiwi,Kasuaris,Dodo'],
+  ['Nederlandse of buitenlandse muziek?', 'Nederlands', 'Buitenlands', 'Golden Earring,Doe Maar,Tiësto,Within Temptation,Shocking Blue,Krezip', 'ABBA,Queen,U2,Coldplay,The Beatles,a-ha'],
+  ['Dinosaurus of medicijn?', 'Dinosaurus', 'Medicijn', 'Triceratops,Stegosaurus,Velociraptor,Diplodocus,Iguanodon,Allosaurus', 'Paracetamol,Ibuprofen,Amoxicilline,Omeprazol,Diclofenac,Penicilline'],
+  ['Automerk of horlogemerk?', 'Auto', 'Horloge', 'Skoda,Volvo,Peugeot,Mazda,Fiat,Renault', 'Rolex,Omega,Swatch,Casio,Seiko,Breitling'],
+  ['Zit er rood in de vlag van dit land?', 'Wel rood', 'Geen rood', 'Nederland,Zwitserland,Japan,Canada,Denemarken,Turkije', 'Zweden,Finland,Griekenland,Oekraïne,Jamaica,Israël'],
+  ['Vleeseter of planteneter?', 'Vlees', 'Planten', 'Leeuw,Wolf,Tijger,Krokodil,Adelaar,IJsbeer', 'Koe,Koala,Giraffe,Konijn,Zebra,Neushoorn'],
+  ['Kerstlied of kerstfilm?', 'Kerstlied', 'Kerstfilm', 'Last Christmas,Stille Nacht,Jingle Bells,Let It Snow,Feliz Navidad,Gloria in Excelsis Deo', 'Home Alone,Elf,Love Actually,The Grinch,Die Hard,Bad Santa'],
+  ['Bordspel of kaartspel?', 'Bordspel', 'Kaartspel', 'Monopoly,Risk,Stratego,Cluedo,Schaken,Mens erger je niet', 'Klaverjassen,Pesten,Uno,Hartenjagen,Toepen,Patience'],
+  ['Rijden ze hier links of rechts?', 'Links', 'Rechts', 'Engeland,Japan,Australië,Malta,Zuid-Afrika,Suriname', 'Nederland,Frankrijk,Verenigde Staten,Italië,Brazilië,Zweden'],
+].map(([t, l, r, a, b]) => ({ t, l, r, i: [...a.split(',').map((x) => [x, 0]), ...b.split(',').map((x) => [x, 1])] })));

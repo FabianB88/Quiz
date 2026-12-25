@@ -44,6 +44,9 @@ const TALENT = {
   koek: ['🍪', 'Troostkoek', 4, 'Sta je in de onderste helft? Dan geeft een fout antwoord toch 250 punten'],
   laars: ['🥾', 'Zevenmijlslaars', 9, 'Je begint in de finale een tree hoger'],
 };
+const isSpreuk = (k) => !!(SABOTAGE[k] || HULP[k]), prijs = (k) => (TALENT[k] ? TALENT[k][2] : SABOTAGE[k] ? 2 : 3), TAS_MAX = 3;
+/// Competitief: een goed antwoord begint op 1500 punten en zakt in twintig seconden naar 500.
+const waard = (ms, dur) => 500 + Math.round(100 * klem(1 - (ms - 800) / Math.min(dur, 20000))) * 10;
 const RACE = { tik: 65, dur: 25 }; // zoveel stappen tot de finish, en hooguit zoveel seconden
 const GEBEURTENIS = {
   goud: ['👑', 'Gouden vraag', 'Alle punten tellen dubbel!'],
