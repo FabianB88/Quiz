@@ -1,4 +1,4 @@
-// Controleert kerst/vragen.js en (als het bestaat) kerst/vragen-extra.js samen, ook tegen de oude ../vragen.js.
+// Controleert kerst/vragen.js en (als het bestaat) kerst/vragen-extra.js en kerst/vragen-makkelijk.js samen, ook tegen de oude ../vragen.js.
 // Gebruik: node kerst/controleer-vragen.mjs   (exitcode 1 bij fouten)
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -13,6 +13,9 @@ const nieuw = lees('./vragen.js');
 const eigen = nieuw.VRAGEN?.length || 0;
 const metExtra = fs.existsSync(bestand('./vragen-extra.js'));
 if (metExtra) lees('./vragen-extra.js', nieuw);
+const totExtra = nieuw.VRAGEN?.length || 0;
+const metMakkelijk = fs.existsSync(bestand('./vragen-makkelijk.js'));
+if (metMakkelijk) lees('./vragen-makkelijk.js', nieuw);
 const oud = lees('../vragen.js');
 
 const CATEGORIEEN = ['Kerst in de wereld', 'Winter & weer', 'Sprookjes & sagen', 'Magie & mythen', 'Dieren', 'Planten & bos', 'Ruimte', 'Het lichaam', 'Uitvindingen', 'Nederland', 'Europa', 'Verre landen', 'Geschiedenis', 'Kunst & musea', 'Muziek', 'Film', 'Series & tv', 'Boeken & strips', 'Sport', 'Spelletjes', 'Eten', 'Snoep & drankjes', 'Spreekwoorden', 'Rekenen & raadsels', 'Beroemde mensen'];
@@ -29,10 +32,10 @@ const dubbel = lijst => lijst.map(norm).filter((x, i, l) => l.indexOf(x) !== i);
 
 // Gewone vragen
 const V = nieuw.VRAGEN || [];
-const bron = i => i < eigen ? 'vragen.js' : 'vragen-extra.js';
+const bron = i => i < eigen ? 'vragen.js' : i < totExtra ? 'vragen-extra.js' : 'vragen-makkelijk.js';
 const perCat = Object.fromEntries([...CATEGORIEEN, ...EXTRA].map(c => [c, 0]));   // als eerste label
 const totaal = { ...perCat };                                                     // als eerste, tweede of derde label
-let pittig = 0, weetjes = 0;
+let makkelijk = 0, pittig = 0, weetjes = 0, langst = 0;
 V.forEach((v, i) => {
   const wie = `${bron(i)} "${v.q}"`;
   const labels = Array.isArray(v.c) ? v.c : [v.c];
@@ -52,7 +55,8 @@ V.forEach((v, i) => {
   });
   // '€ 1' en '€ 1,50' blijven na normaliseren verschillend; alleen echt gelijke vallen op.
   if (dubbel(v.a).length) fout(`${wie}: dubbele antwoorden`);
-  if ('d' in v && v.d !== 2) fout(`${wie}: d moet 2 zijn of ontbreken`);
+  if ('d' in v && v.d !== 1 && v.d !== 2) fout(`${wie}: d moet 1 of 2 zijn of ontbreken`);
+  if (v.d === 1) makkelijk++;
   if (v.d === 2) pittig++;
   if ('w' in v) {
     weetjes++;
@@ -62,6 +66,7 @@ V.forEach((v, i) => {
   Object.keys(v).filter(k => !['c', 'q', 'a', 'd', 'w'].includes(k)).forEach(k => fout(`${wie}: onbekend veld ${k}`));
   if (Array.isArray(v.a) && v.a[0].length > 3 && norm(v.q).includes(norm(v.a[0]))) waarschuwingen.push(`${wie}: het antwoord "${v.a[0]}" staat in de vraag`);
   const langste = Math.max(...v.a.slice(1).map(a => a.length));
+  if (v.a[0].length > langste) langst++;
   if (v.a[0].length > langste + 5) waarschuwingen.push(`${wie}: juiste antwoord valt op door lengte (${v.a.join(' | ')})`);
 });
 for (const c of CATEGORIEEN) if (perCat[c] < 10) fout(`Categorie ${c}: maar ${perCat[c]} vragen met dit als eerste label`);
@@ -116,7 +121,9 @@ G.forEach(g => {
 
 console.log('Eerste label / alle labels');
 console.log(Object.keys(perCat).map(c => `${String(perCat[c]).padStart(4)} ${String(totaal[c]).padStart(4)}  ${c}`).join('\n'));
-console.log(`\n${V.length} vragen (${eigen} uit vragen.js, ${metExtra ? V.length - eigen + ' uit vragen-extra.js' : 'vragen-extra.js bestaat nog niet'}), ${pittig} pittig (${Math.round(100 * pittig / V.length)}%), ${weetjes} weetjes. Koppel ${K.length}, sorteer ${S.length}, schat ${G.length}. Oude lijst: ${(oud.VRAGEN || []).length}.`);
+const deel = n => `${n} (${Math.round(100 * n / V.length)}%)`;
+console.log(`\n${V.length} vragen (${eigen} uit vragen.js, ${metExtra ? totExtra - eigen + ' uit vragen-extra.js' : 'vragen-extra.js bestaat nog niet'}, ${metMakkelijk ? V.length - totExtra + ' uit vragen-makkelijk.js' : 'vragen-makkelijk.js bestaat nog niet'}), ${weetjes} weetjes. Koppel ${K.length}, sorteer ${S.length}, schat ${G.length}. Oude lijst: ${(oud.VRAGEN || []).length}.`);
+console.log(`Verdeling: makkelijk ${deel(makkelijk)}, gewoon ${deel(V.length - makkelijk - pittig)}, pittig ${deel(pittig)}. Juiste antwoord is het langst bij ${deel(langst)}.`);
 if (waarschuwingen.length) console.log(`\n${waarschuwingen.length} waarschuwingen (zelf bekijken):\n- ${waarschuwingen.join('\n- ')}`);
 if (fouten.length) { console.error(`\n${fouten.length} FOUTEN:\n- ${fouten.join('\n- ')}`); process.exit(1); }
 console.log('\nGeen fouten.');
