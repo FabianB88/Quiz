@@ -1,4 +1,5 @@
 // Werelden: de 3D-decors van de minigames. De regels en de tijd komen van de laptop (mini.js); hier staat alleen wat je ziet.
+import { maakSpeeltuin } from './speeltuin.js';
 export function maakWerelden({ T, S, spat, spelers, vlok, sfeer, doe, binnen, lucht, torens, kleuren }) {
   const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, glad = (t) => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a), v1 = new T.Vector3(), m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), sc = new T.Vector3();
   const mat = (k, m = {}) => new T.MeshStandardMaterial({ color: k, roughness: .75, ...m }), mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; return o; }, groep = (...a) => { const g = new T.Group(); g.add(...a); return g; };
@@ -82,9 +83,10 @@ export function maakWerelden({ T, S, spat, spelers, vlok, sfeer, doe, binnen, lu
       };
     },
   };
+  MAAK.tuin = maakSpeeltuin({ T, S, spat, spelers, vlok, doe, buiten, grond, bos, vlokken, mesh, mat, groep, weg, vrij, klem, lerp, rnd });
   let nu = null; const binnenweer = () => { buiten(false); vlok.g.visible = true; vlok.vrij = 0; vlok.schaal = 1.32; vlok.kijk = .42; vlok.g.position.set(-6.6, .09, -1.2); vlok.doel.copy(vlok.g.position); };
   return {
     mini(soort, ids, f, tijd) { this.miniWeg(); if (!MAAK[soort]) return; nu = { ids, w: MAAK[soort](ids, f, tijd) }; }, miniZet(id, v) { nu?.w.zet(id, v); }, miniEv(id, e, x) { nu?.w.ev(id, e, x); }, miniStap(dt) { nu?.w.stap(dt); },
-    miniWeg() { if (!nu) return false; const n = nu; nu = null; n.w.weg(); for (const s of spelers.values()) los(s); binnenweer(); return true; }, get miniAan() { return !!nu; },
+    miniWeg() { if (!nu) return false; const n = nu; nu = null; n.w.weg(); for (const s of spelers.values()) los(s); binnenweer(); return true; }, get miniAan() { return !!nu; }, get miniNu() { return nu?.w; },
   };
 }

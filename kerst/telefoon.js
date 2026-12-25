@@ -30,14 +30,14 @@ function telefoon(code0) {
   }
   // ── Schermen ──
   const schoon = () => { opruim.forEach((f) => f()); opruim = []; $$('.laag').forEach((e) => e.remove()); };
-  const kop = () => (B?.ik ? `<header><b>${esc(B.ik.naam)}</b><span class="mt">🪙 ${B.ik.munt}</span><span class="pt">${B.ik.pts}</span><button id="ikzelf" aria-label="Bekijk jezelf"><img src="beeld/${esc(B.ik.dier)}.webp" alt=""></button></header>` : '');
+  const kop = () => (B?.ik ? `<header><b>${esc(B.ik.naam)}</b><span class="mt">🪙 ${B.ik.munt}</span><span class="pt">${B.ik.pts}</span>${B.ik.wp == null ? '' : `<button id="koffie" class="${B.ik.wp ? 'aan' : ''}" aria-label="Pauze na deze ronde">☕</button>`}<button id="ikzelf" aria-label="Bekijk jezelf"><img src="beeld/${esc(B.ik.dier)}.webp" alt=""></button></header>` : '');
   // Tik op je plaatje rechtsboven: jezelf in 3D, met alles wat je kocht.
   let spiegel = null; const spiegelWeg = () => { spiegel?.weg?.(); spiegel = null; $('#spiegel')?.remove(); };
   function spiegelOpen() {
     if ($('#spiegel')) return spiegelWeg(); if (!B?.ik) return; Geluid.speel('klik'); const ik = B.ik, e = document.createElement('div'), tas = ik.tas || []; e.id = 'spiegel'; e.innerHTML = `<button class="sx" aria-label="Sluiten">×</button><h2>${esc(ik.naam)}</h2><p>${ik.pts} punten · 🪙 ${ik.munt}</p><div class="glas"><canvas></canvas><img src="beeld/${esc(ik.dier)}.webp" alt=""></div><p class="tip">Veeg om te draaien</p><div class="bezit">${(ik.talent || []).map((k) => `<div><i>${TALENT[k][0]}</i><span><b>${TALENT[k][1]}</b><small>${TALENT[k][3]}</small></span></div>`).join('')}${tas.map((k) => `<div class="krt"><i>${spreuk(k)[0]}</i><span><b>${spreuk(k)[1]}</b><small>${spreuk(k)[2]}</small></span></div>`).join('')}${(ik.talent || []).length + tas.length ? '' : '<p>Je hebt nog niets gekocht. Straks opent de toverwinkel!</p>'}</div>`; document.body.append(e); $('.sx', e).onclick = spiegelWeg;
     const c = $('canvas', e); import('./pop.js').then((m) => m.toonPop(c, ik.dier, ik.talent || [])).then((p) => { if (!e.isConnected) return p.weg(); spiegel = p; e.classList.add('klaar'); }).catch((x) => console.warn('geen 3D op deze telefoon', x));
   }
-  document.addEventListener('click', (e) => { if (e.target.closest?.('#ikzelf')) spiegelOpen(); });
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#ikzelf')) spiegelOpen(); if (e.target.closest?.('#koffie')) { Geluid.speel('klik'); zend({ t: 'pauze' }); } });
   const breek = (t) => t.replace(/(Troost|Dubbel|Wervel|Spiegel|Letter|Sneeuw|Elfen|Kaars|Krimp|Runen|Pak|Halveer|Bliksem|Punten|Inhaal|Geluks|Tover|Winter|winter|tover|Zeven|mijls|Tol)(?=[a-zé]{3})/g, '$1\u00ad'); let winkelKeus = null;
   const scherm = (h, kl = '') => { schoon(); app.className = kl; app.innerHTML = kop() + `<main>${h}</main>`; scrollTo(0, 0); };
   function meedoen(fout) {
@@ -48,21 +48,35 @@ function telefoon(code0) {
   function wieBenJij(L) { clearTimeout(klok); sleutel = 'wie'; scherm(`<div class="kaart mid"><h2>Er is al een spel bezig</h2><p>Speelde je al mee? Tik dan op jezelf, dan ga je verder waar je was.</p><div class="wie">${L.map((x) => `<button data-id="${esc(x.id)}"><img src="beeld/${esc(x.dier)}.webp" alt=""><b>${esc(x.naam)}</b></button>`).join('')}</div><button class="knop" id="nieuw">Ik ben nieuw</button></div>`); $$('.wie button').forEach((b) => { b.onclick = () => { extra = { neem: b.dataset.id }; zend({ t: 'hallo', id: pid, naam, ...extra }); }; }); $('#nieuw').onclick = () => { extra = { nieuw: 1 }; zend({ t: 'hallo', id: pid, naam, ...extra }); }; }
   // In rust: je eigen tovenaar op het grote scherm laten bewegen.
   const DOEN = { groet: ['👋', 'Zwaai'], dans: ['💃', 'Dans'], rondje: ['🌀', 'Draai'], juich: ['🎉', 'Juich'], buig: ['🎩', 'Buig'], kijk: ['✨', 'Tover'] };
-  const inRust = (b) => ['lobby', 'wacht', 'einde'].includes(b?.s) || (b?.s === 'deuren' && b.mijn != null) || (!!b?.klaar && ['uitslag', 'winkel', 'kaarten'].includes(b.s));
+  const inRust = (b) => ['lobby', 'wacht', 'einde', 'pauze'].includes(b?.s) || (b?.s === 'deuren' && b.mijn != null) || (!!b?.klaar && ['uitslag', 'winkel', 'kaarten'].includes(b.s));
   const beweegMij = (w, e) => { Geluid.speel('tik'); zend({ t: 'doe', w }); e.classList.remove('hup'); e.getBoundingClientRect(); e.classList.add('hup'); };
   function doenBalk() {
-    const oud = $('#doen'); if (!inRust(B)) { oud?.remove(); return; } if (oud) return;
+    const oud = $('#doen'); if (!inRust(B)) { oud?.remove(); return; } const zin = B.ik?.wp ? `☕ ${esc(B.ik.wp)} wil pauze: na deze ronde` : 'Laat je tovenaar bewegen'; if (oud) { $('small', oud).innerHTML = zin; return; }
     const e = document.createElement('div'); e.id = 'doen';
-    e.innerHTML = `<small>Laat je tovenaar bewegen</small><div>${Object.entries(DOEN).map(([k, v]) => `<button data-w="${k}"><i>${v[0]}</i>${v[1]}</button>`).join('')}</div>`;
+    e.innerHTML = `<small>${zin}</small><div>${Object.entries(DOEN).map(([k, v]) => `<button data-w="${k}"><i>${v[0]}</i>${v[1]}</button>`).join('')}</div>`;
     app.append(e); $$('#doen button').forEach((k) => { k.onclick = () => beweegMij(k.dataset.w, k); });
   }
   function toon(b, over) { toonScherm(b, over); doenBalk(); }
   function toonScherm(b, over) {
-    const zelfde = b.k === sleutel; B = b; if (zelfde && BIJ[b.s]) { const h = $('header'); if (h) h.outerHTML = kop(); BIJ[b.s](b); return; } const eerst = !zelfde; sleutel = b.k; if ($('#spiegel') && ['deuren', 'kaarten', 'vraag', 'special', 'winkel'].includes(b.s)) spiegelWeg(); (SCHERM[b.s] || SCHERM.wacht)(b, over); if (eerst && b.geluid) Geluid.speel(b.geluid); if (eerst && b.tril && navigator.vibrate) try { navigator.vibrate(b.tril); } catch { /* mag niet */ }
+    const zelfde = b.k === sleutel; B = b; if (zelfde && BIJ[b.s]) { const h = $('header'); if (h) h.outerHTML = kop(); BIJ[b.s](b); return; } const eerst = !zelfde; sleutel = b.k; if ($('#spiegel') && ['deuren', 'kaarten', 'vraag', 'special', 'winkel', 'pauze'].includes(b.s)) spiegelWeg(); (SCHERM[b.s] || SCHERM.wacht)(b, over); if (eerst && b.geluid) Geluid.speel(b.geluid); if (eerst && b.tril && navigator.vibrate) try { navigator.vibrate(b.tril); } catch { /* mag niet */ }
   }
   const groot = (ic, t, u = '', x = '') => `<div class="kaart mid"><div class="ic">${ic}</div><h2>${t}</h2>${u ? `<p>${u}</p>` : ''}${x}</div>`;
   const SCHERM = {
     wacht: (b) => scherm(groot(b.ic || '✨', esc(b.titel), esc(b.tekst || ''), b.wacht ? `<p class="op">Wachten op ${esc(b.wacht)}</p>` : '')),
+    // Pauze: met een duim rondlopen in de speeltuin op het grote scherm.
+    pauze: (b) => {
+      if (!b.tuin) scherm(`<div class="kaart mid"><div class="ic">☕</div><h2>Pauze</h2><p>Even iets drinken. Druk op de knop als je er weer bent.</p></div><button class="knop goud" id="trg"></button><p class="op" id="op"></p>`);
+      else {
+        scherm(`<div class="pzkop"><h2>☕ Pauze</h2><p>Loop de trap op en glij naar beneden!</p></div><div class="stick" id="st"><i></i><span>Sleep hier om te lopen</span></div><div class="pzk"><button id="hop">⬆️<b>Spring</b></button><button id="gooi">❄️<b>Gooi een sneeuwbal</b></button></div><button class="knop goud" id="trg"></button><p class="op" id="op"></p>`, 'tuin');
+        const st = $('#st'), bol = $('i', st); let x = 0, y = 0, van = null, vx = 0, vy = 0, keer = 0;
+        const zet = (e) => { const R = 62, dx = e.clientX - van.x, dy = e.clientY - van.y, l = Math.hypot(dx, dy), k = l > R ? R / l : 1; x = dx * k / R; y = dy * k / R; if (l < 9) x = y = 0; bol.style.transform = `translate(${van.lx + dx * k}px,${van.ly + dy * k}px)`; }, los = () => { van = null; x = y = 0; bol.style.transform = ''; bol.classList.remove('vast'); };
+        st.onpointerdown = (e) => { e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch { /* niet erg */ } const r = st.getBoundingClientRect(); van = { x: e.clientX, y: e.clientY, lx: e.clientX - r.left - r.width / 2, ly: e.clientY - r.top - r.height / 2 }; bol.classList.add('vast'); $('span', st).hidden = true; zet(e); };
+        st.onpointermove = (e) => { if (van) zet(e); }; st.onpointerup = st.onpointercancel = st.onlostpointercapture = los; st.oncontextmenu = (e) => e.preventDefault();
+        lus(() => { keer++; if (x !== vx || y !== vy || ((x || y) && keer % 6 === 0)) { vx = x; vy = y; zend({ t: 'tuin', x: +x.toFixed(2), y: +y.toFixed(2) }); } }, 70);
+        for (const [i, a] of [['#hop', 'spring'], ['#gooi', 'gooi']]) $(i).onpointerdown = (e) => { e.preventDefault(); if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* mag niet */ } zend({ t: 'tuin', a }); };
+      }
+      $('#trg').onclick = () => { Geluid.speel('klik'); zend({ t: 'terug', aan: B.terug ? 0 : 1 }); }; BIJ.pauze(b);
+    },
     lobby: (b) => { scherm(`<div class="kaart mid"><h2>Welkom, ${esc(b.ik.naam)}!</h2><p>Kies je tovenaar. Straks begint het spel op de laptop.</p><div class="dieren">${Object.entries(DIEREN).map(([k, t]) => `<button data-d="${k}" class="${k === b.ik.dier ? 'aan' : ''}" ${b.bezet.includes(k) && k !== b.ik.dier ? 'disabled' : ''}><img src="beeld/${k}.webp" alt="${t}"><small>${t}</small></button>`).join('')}</div></div>`); $$('.dieren button').forEach((k) => { k.onclick = () => { Geluid.speel('klik'); zend({ t: 'dier', d: k.dataset.d }); }; }); },
     deuren: (b) => { scherm(`<h2 class="vr">Welke deur gaat open?</h2><div class="keus deur">${b.cats.map((c, i) => `<button style="--k:${KLEUREN[i]}" data-i="${i}" class="${b.mijn === i ? 'aan' : ''}"><b>${LETTERS[i]}</b><span>${esc(c)}</span></button>`).join('')}</div><p class="op" id="op"></p>`); $$('.keus button').forEach((k) => { k.onclick = () => { Geluid.speel('klik'); zend({ t: 'stem', i: +k.dataset.i }); $$('.keus button').forEach((q) => q.classList.toggle('aan', q === k)); }; }); BIJ.deuren(b); },
     kaarten: (b) => {
@@ -90,7 +104,7 @@ function telefoon(code0) {
     einde: (b) => scherm(`<div class="kaart mid ${b.pos === 1 ? 'goed' : ''}"><div class="ic">${['👑', '🥈', '🥉'][b.pos - 1] || '🎄'}</div><h2>${b.pos === 1 ? 'Jij wint de kroon!' : 'Nummer ' + b.pos}</h2><p>${b.pos === 1 ? 'Winterkampioen van Sterrenburcht' : esc(b.winnaar) + ' wint de winterkroon.'}</p><p class="rg">Tree ${b.trap} · ${b.ik.pts} punten</p></div>`),
   };
   const op = (b) => { const o = $('#op'); if (o) o.textContent = b.wacht ? 'Wachten op ' + b.wacht : ''; };
-  const BIJ = { deuren: (b) => { $$('.keus button').forEach((q, i) => q.classList.toggle('aan', b.mijn === i)); op(b); }, uitslag: (b) => { const v = $('#v'); if (b.klaar && v) { v.disabled = true; v.textContent = 'Klaar!'; } op(b); }, winkel: (b) => { const v = JSON.stringify([b.k, b.ik.munt, b.heb, b.tas, b.klaar]); if (v === BIJ.wk) { const o = $('main > .op'); if (o) o.textContent = b.wacht ? 'Wachten op ' + b.wacht : ''; return; } BIJ.wk = v; const y = scrollY; SCHERM.winkel(b); scrollTo(0, y); }, vraag: (b) => vraagBij(b), special: (b) => specialBij(b) };
+  const BIJ = { pauze: (b) => { if (b.tuin !== !!$('#st')) { SCHERM.pauze(b); return; } const k = $('#trg'); k.textContent = b.terug ? '✓ Klaar om verder te gaan' : 'Ik ben er weer'; k.classList.toggle('ja2', b.terug); $('#op').textContent = b.gaat ? 'Daar gaan we weer!' : b.weg ? `Nog niet terug: ${b.weg}` : ''; }, deuren: (b) => { $$('.keus button').forEach((q, i) => q.classList.toggle('aan', b.mijn === i)); op(b); }, uitslag: (b) => { const v = $('#v'); if (b.klaar && v) { v.disabled = true; v.textContent = 'Klaar!'; } op(b); }, winkel: (b) => { const v = JSON.stringify([b.k, b.ik.munt, b.heb, b.tas, b.klaar]); if (v === BIJ.wk) { const o = $('main > .op'); if (o) o.textContent = b.wacht ? 'Wachten op ' + b.wacht : ''; return; } BIJ.wk = v; const y = scrollY; SCHERM.winkel(b); scrollTo(0, y); }, vraag: (b) => vraagBij(b), special: (b) => specialBij(b) };
 
   // ── De vraag, met alle toverij eroverheen ──
   let Q = null;
