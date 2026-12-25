@@ -44,6 +44,7 @@ const TALENT = {
   koek: ['🍪', 'Troostkoek', 4, 'Sta je in de onderste helft? Dan geeft een fout antwoord toch 250 punten'],
   laars: ['🥾', 'Zevenmijlslaars', 9, 'Je begint in de finale een tree hoger'],
 };
+const RACE = { tik: 65, dur: 25 }; // zoveel stappen tot de finish, en hooguit zoveel seconden
 const GEBEURTENIS = {
   goud: ['👑', 'Gouden vraag', 'Alle punten tellen dubbel!'],
   storm: ['🌨️', 'Toverstorm', 'Professor Vlok betovert iedereen tegelijk'],

@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><title>Sterrenburcht, de grote kerstquiz</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#120f38"><meta name="robots" content="noindex">
-<link rel="icon" href="beeld/vlok.webp"><link rel="stylesheet" href="spel.css?v=4"></head>
+<link rel="icon" href="beeld/vlok.webp"><link rel="stylesheet" href="spel.css?v=5"></head>
 <body><div id="app"></div><noscript>Zet JavaScript aan om mee te spelen.</noscript>
 <script>
 // Met een spelcode in de link, of op een telefoon: meespelen. Anders is dit het grote scherm.
 (function () {
   var q = new URLSearchParams(location.search), code = q.get('c'), klein = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
   var tel = !q.has('scherm') && (code || klein), L = tel ? ['lib/peerjs.min.js', 'kern.js', 'telefoon.js'] : ['lib/peerjs.min.js', 'lib/qrcode.js', 'kern.js', 'vragen.js', 'vragen-extra.js', 'vragen-makkelijk.js', 'host.js'], n = 0;
-  L.forEach(function (s) { var e = document.createElement('script'); e.src = s + '?v=4'; e.async = false; var klaar = function () { if (++n === L.length) tel ? telefoon(code) : laptop(); }; e.onload = klaar; e.onerror = /vragen-/.test(s) ? klaar : function () { setTimeout(function () { location.reload(); }, 2500); }; document.body.appendChild(e); });
+  L.forEach(function (s) { var e = document.createElement('script'); e.src = s + '?v=5'; e.async = false; var klaar = function () { if (++n === L.length) tel ? telefoon(code) : laptop(); }; e.onload = klaar; e.onerror = /vragen-/.test(s) ? klaar : function () { setTimeout(function () { location.reload(); }, 2500); }; document.body.appendChild(e); });
 })();
 </script></body></html>
