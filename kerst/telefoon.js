@@ -46,7 +46,18 @@ function telefoon(code0) {
   }
   const wachtscherm = () => scherm('<div class="kaart mid"><div class="ster"></div><h2>De poort gaat open…</h2></div>');
   function wieBenJij(L) { clearTimeout(klok); sleutel = 'wie'; scherm(`<div class="kaart mid"><h2>Er is al een spel bezig</h2><p>Speelde je al mee? Tik dan op jezelf, dan ga je verder waar je was.</p><div class="wie">${L.map((x) => `<button data-id="${esc(x.id)}"><img src="beeld/${esc(x.dier)}.webp" alt=""><b>${esc(x.naam)}</b></button>`).join('')}</div><button class="knop" id="nieuw">Ik ben nieuw</button></div>`); $$('.wie button').forEach((b) => { b.onclick = () => { extra = { neem: b.dataset.id }; zend({ t: 'hallo', id: pid, naam, ...extra }); }; }); $('#nieuw').onclick = () => { extra = { nieuw: 1 }; zend({ t: 'hallo', id: pid, naam, ...extra }); }; }
-  function toon(b, over) {
+  // In rust: je eigen tovenaar op het grote scherm laten bewegen.
+  const DOEN = { groet: ['👋', 'Zwaai'], dans: ['💃', 'Dans'], rondje: ['🌀', 'Draai'], juich: ['🎉', 'Juich'], buig: ['🎩', 'Buig'], kijk: ['✨', 'Tover'] };
+  const inRust = (b) => ['lobby', 'wacht', 'einde'].includes(b?.s) || (b?.s === 'deuren' && b.mijn != null) || (!!b?.klaar && ['uitslag', 'winkel', 'kaarten'].includes(b.s));
+  const beweegMij = (w, e) => { Geluid.speel('tik'); zend({ t: 'doe', w }); e.classList.remove('hup'); e.getBoundingClientRect(); e.classList.add('hup'); };
+  function doenBalk() {
+    const oud = $('#doen'); if (!inRust(B)) { oud?.remove(); return; } if (oud) return;
+    const e = document.createElement('div'); e.id = 'doen';
+    e.innerHTML = `<small>Laat je tovenaar bewegen</small><div>${Object.entries(DOEN).map(([k, v]) => `<button data-w="${k}"><i>${v[0]}</i>${v[1]}</button>`).join('')}</div>`;
+    app.append(e); $$('#doen button').forEach((k) => { k.onclick = () => beweegMij(k.dataset.w, k); });
+  }
+  function toon(b, over) { toonScherm(b, over); doenBalk(); }
+  function toonScherm(b, over) {
     const zelfde = b.k === sleutel; B = b; if (zelfde && BIJ[b.s]) { const h = $('header'); if (h) h.outerHTML = kop(); BIJ[b.s](b); return; } const eerst = !zelfde; sleutel = b.k; if ($('#spiegel') && ['deuren', 'kaarten', 'vraag', 'special', 'winkel'].includes(b.s)) spiegelWeg(); (SCHERM[b.s] || SCHERM.wacht)(b, over); if (eerst && b.geluid) Geluid.speel(b.geluid); if (eerst && b.tril && navigator.vibrate) try { navigator.vibrate(b.tril); } catch { /* mag niet */ }
   }
   const groot = (ic, t, u = '', x = '') => `<div class="kaart mid"><div class="ic">${ic}</div><h2>${t}</h2>${u ? `<p>${u}</p>` : ''}${x}</div>`;

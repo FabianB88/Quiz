@@ -88,3 +88,6 @@ form.kaart{display:grid;gap:14px}label{display:grid;gap:4px;font-weight:800}.ins
 .host .opd{font-size:1.35em;display:block}.host .aank small{display:block;font-size:.5em}.host .opt{display:block;height:.35em;background:#ffffff33;border-radius:9px;overflow:hidden;margin-top:.25em}.host .opt b{display:block;height:100%;background:var(--goud);transform-origin:left}.host #aftel{font-family:Lees;font-weight:900}
 .host .lobby .instel{flex-wrap:wrap;gap:.5em 1.4em}
 .host[data-fase=race] .waas,.host[data-fase=winkel] .waas{background:linear-gradient(#0b0828a8,#0b082800 22%)}.plank h3 small{font-weight:700}
+#doen{padding:6px 12px 14px;text-align:center}#doen small{display:block;font-weight:700;opacity:.75;margin-bottom:5px}#doen>div{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#doen button{background:#ffffff1f;border:2px solid #ffffff38;border-radius:14px;color:#fff;font:800 .74rem Lees;padding:7px 0 6px;min-width:0}#doen i{display:block;font-style:normal;font-size:1.55rem;line-height:1.2}
+#doen .hup{animation:doenhup .4s}@keyframes doenhup{40%{transform:translateY(-9px) scale(1.12);background:#ffd77a55}}
