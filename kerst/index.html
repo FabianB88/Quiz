@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8"><title>Sterrenburcht, de grote kerstquiz</title><meta property="og:title" content="Sterrenburcht, de grote kerstquiz in 3D"><meta property="og:description" content="Samen op de tv, met je telefoon als toverstaf. Gratis, zonder app."><meta property="og:image" content="https://fabianb88.github.io/Quiz/kerst/kijk/voorbeeld.jpg">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#120f38"><meta name="robots" content="noindex">
-<link rel="icon" href="beeld/vlok.webp"><link rel="stylesheet" href="spel.css?v=11"><script type="importmap">{"imports":{"./wereld.js":"./wereld.js?v=11","./sfeer.js":"./sfeer.js?v=11","./toverij.js":"./toverij.js?v=11","./spullen.js":"./spullen.js?v=11","./kraam.js":"./kraam.js?v=11","./werelden.js":"./werelden.js?v=11","./speeltuin.js":"./speeltuin.js?v=11","./pop.js":"./pop.js?v=11"}}</script></head>
+<link rel="icon" href="beeld/vlok.webp"><link rel="stylesheet" href="spel.css?v=12"><script type="importmap">{"imports":{"./wereld.js":"./wereld.js?v=12","./sfeer.js":"./sfeer.js?v=12","./toverij.js":"./toverij.js?v=12","./spullen.js":"./spullen.js?v=12","./kraam.js":"./kraam.js?v=12","./werelden.js":"./werelden.js?v=12","./speeltuin.js":"./speeltuin.js?v=12","./spellen.js":"./spellen.js?v=12","./pop.js":"./pop.js?v=12"}}</script></head>
 <body><div id="app"></div><noscript>Zet JavaScript aan om mee te spelen.</noscript>
 <script>
 // Met een spelcode in de link, of op een telefoon: meespelen. Anders is dit het grote scherm.
 (function () {
   var q = new URLSearchParams(location.search), code = q.get('c'), klein = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
   var tel = !q.has('scherm') && (code || klein), L = tel ? ['lib/peerjs.min.js', 'kern.js', 'mini.js', 'telefoon.js'] : ['lib/peerjs.min.js', 'lib/qrcode.js', 'kern.js', 'mini.js', 'vragen.js', 'vragen-extra.js', 'vragen-makkelijk.js', 'host.js'], n = 0;
-  L.forEach(function (s) { var e = document.createElement('script'); e.src = s + '?v=11'; e.async = false; var klaar = function () { if (++n === L.length) tel ? telefoon(code) : laptop(); }; e.onload = klaar; e.onerror = /vragen-/.test(s) ? klaar : function () { setTimeout(function () { location.reload(); }, 2500); }; document.body.appendChild(e); });
+  L.forEach(function (s) { var e = document.createElement('script'); e.src = s + '?v=12'; e.async = false; var klaar = function () { if (++n === L.length) tel ? telefoon(code) : laptop(); }; e.onload = klaar; e.onerror = /vragen-/.test(s) ? klaar : function () { setTimeout(function () { location.reload(); }, 2500); }; document.body.appendChild(e); });
 })();
 </script></body></html>

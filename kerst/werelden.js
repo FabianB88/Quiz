@@ -1,5 +1,6 @@
 // Werelden: de 3D-decors van de minigames. De regels en de tijd komen van de laptop (mini.js); hier staat alleen wat je ziet.
 import { maakSpeeltuin } from './speeltuin.js';
+import { maakSpellen } from './spellen.js';
 export function maakWerelden({ T, S, spat, spelers, vlok, sfeer, doe, binnen, lucht, torens, kleuren }) {
   const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, glad = (t) => t * t * (3 - 2 * t), rnd = (a, b) => a + Math.random() * (b - a), v1 = new T.Vector3(), m4 = new T.Matrix4(), q4 = new T.Quaternion(), eu = new T.Euler(), sc = new T.Vector3();
   const mat = (k, m = {}) => new T.MeshStandardMaterial({ color: k, roughness: .75, ...m }), mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; return o; }, groep = (...a) => { const g = new T.Group(); g.add(...a); return g; };
@@ -21,22 +22,6 @@ export function maakWerelden({ T, S, spat, spelers, vlok, sfeer, doe, binnen, lu
   const los = (s) => { s.vrij = 0; s.hup = 0; s.hel = 0; s.sprong = null; if (s.slee) { s.g.remove(s.slee); s.slee = null; } };
 
   const MAAK = {
-    // ── Sleeën: een helling onder het noorderlicht ──
-    slee(ids, f, tijd) {
-      buiten(true, 3); vlok.g.visible = false; const V = 14, n = ids.length, g = new T.Group(); g.position.set(0, 0, 5); g.rotation.x = -.12; S.add(g); const vloer = grond(120, 130, 12, 13); vloer.position.z = -48; g.add(vloer);
-      const piste = new T.Mesh(new T.PlaneGeometry(11.4, 130), new T.MeshStandardMaterial({ roughness: .9, transparent: true, map: (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const q = c.getContext('2d'); q.fillStyle = 'rgba(214,226,255,.6)'; q.fillRect(0, 0, 512, 256); q.fillStyle = 'rgba(110,132,196,.5)'; for (let l = 0; l < 5; l++) for (const d of [-17, 17]) q.fillRect(51 + l * 102.4 + d - 4, 0, 8, 256); q.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 60; i++) q.fillRect(rnd(0, 512), rnd(0, 256), rnd(8, 40), 3); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1, 22); return t; })() })); piste.rotation.x = -Math.PI / 2; piste.position.set(0, .03, -48); piste.receiveShadow = true; g.add(piste);
-      const bm = bos(110, () => ({ x: (Math.random() < .5 ? -1 : 1) * (6.9 + Math.random() ** 1.6 * 26), z: rnd(-100, 12) }), [.9, 2.1]); g.add(bm.o); const sn = vlokken(420, [[-14, 14], [.2, 11], [-40, 12]]); S.add(sn.o); const vlag = []; for (let i = 0; i < 14; i++) for (const x of [-5.9, 5.9]) { const o = groep(mesh(new T.CylinderGeometry(.05, .05, 1.5, 6), mat('#fff'), 0, .75), mesh(new T.PlaneGeometry(.75, .42), mat(i % 2 ? '#d02a42' : '#ffc42e', { side: T.DoubleSide, emissive: i % 2 ? '#5a0010' : '#6a4200' }), .38, 1.25)); o.userData.z = -i * 7.5; o.position.x = x; g.add(o); vlag.push(o); }
-      const dg = den(), RIJ = f.rijen.map((r) => { const o = new T.Group(); r.v.forEach((k, l) => { if (!k) return; const x = k === 1 ? mesh(dg, vk) : k === 3 ? goudpak() : pak(...PAK[(l + Math.round(r.t * 3)) % 4]); if (k === 1) x.scale.setScalar(.78); else x.position.y = .55; x.position.x = (l - 2) * 2; x.userData = { l, k }; o.add(x); }); o.visible = false; g.add(o); return { o, t: r.t }; });
-      const slee = () => { const h = mat('#a5542a'), r = mat('#e0304a'), a = groep(mesh(new T.BoxGeometry(.95, .1, 1.5), h, 0, .3, 0), mesh(new T.BoxGeometry(.98, .12, .2), r, 0, .3, .62), mesh(new T.BoxGeometry(.98, .12, .2), r, 0, .3, -.62)); for (const x of [-.4, .4]) { a.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[x, .05, -.85], [x, .04, .6], [x, .12, .95], [x, .42, 1.08], [x, .5, .9]].map((p) => new T.Vector3(...p))), 24, .05, 7), mat('#ffd34a', { metalness: .5, roughness: .3 }))); for (const z of [-.5, .5]) a.add(mesh(new T.BoxGeometry(.07, .26, .07), h, x, .17, z)); } return a; };
-      const X = {}; ids.forEach((id, i) => { const s = spelers.get(id); if (!s) return; vrij(s, n > 7 ? .6 : .74, Math.PI); s.slee = slee(); s.g.add(s.slee); X[id] = { x: (2 - 2) * 2, doel: 0, i, dx: 0, dz: 0 }; });
-      return {
-        zet(id, v) { if (X[id]) X[id].doel = (v.l - 2) * 2; }, ev(id, e, x) { const s = spelers.get(id), R = RIJ[x?.r]; if (!s) return; const o = R?.o.children.find((q) => q.userData.l === x.l); if (e === 'pak') { if (o && !o.userData.weg) o.userData.weg = .001; spat(v1.copy(s.g.position).setY(1.3), x.k === 3 ? ['#ffe08a', '#fff'] : ['#ff9ad0', '#9fd8ff', '#ffe08a'], x.k === 3 ? 60 : 26, 3, .7, -3); } else { doe(s, 'geraakt'); spat(v1.copy(s.g.position).setY(.8), '#f0f6ff', 60, 4, .9, -6); } },
-        stap(dt) { const t = tijd(), a = Math.max(0, t), vv = klem(t * 1.2 + 1, .12, 1) * V, z0 = a * V; vloer.material.map.offset.y = z0 / 10; piste.material.map.offset.y = z0 / (130 / 22); bm.zet(z0, -100, 112); sn.stap(dt, -.8, -1.6, vv * 1.4); for (const o of vlag) o.position.z = -95 + ((o.userData.z + z0 + 95) % 105 + 105) % 105;
-          for (const r of RIJ) { const z = -(r.t - t) * V; r.o.visible = z > -82 && z < 10; r.o.position.z = z; if (r.o.visible) for (const o of r.o.children) if (o.userData.k > 1) { o.rotation.y += dt * 2; if (o.userData.weg) { o.userData.weg += dt * 3.4; o.position.y = .6 + o.userData.weg * 1.8; o.scale.setScalar(Math.max(.001, 1 - o.userData.weg)); } else o.position.y = .55 + .1 * Math.sin(t * 4 + o.position.x); } }
-          const vol = {}; for (const id of ids) { const s = spelers.get(id), q = X[id]; if (!s || !q) continue; const m = vol[q.doel] = (vol[q.doel] || 0) + 1, dx = [0, .62, -.62, .3, -.3][(m - 1) % 5], dz = [0, .5, .5, 1.3, 1.3][(m - 1) % 5]; q.dx += (dx - q.dx) * Math.min(1, dt * 5); q.dz += (dz - q.dz) * Math.min(1, dt * 5); const nx = q.x + (q.doel - q.x) * Math.min(1, dt * 9), sn_ = (nx - q.x) / Math.max(dt, .001); q.x = nx; s.g.position.set(q.x + q.dx, .06 + .03 * Math.abs(Math.sin(t * 16 + q.i)), 5 + q.dz); s.hel += (klem(-sn_ * .035, -.38, .38) * -1 - s.hel) * Math.min(1, dt * 9); s.kijk = Math.PI + klem(-sn_ * .05, -.5, .5); s.hup = .33; if (Math.random() < dt * 24) spat(v1.set(s.g.position.x + rnd(-.4, .4), .15, 5.9 + q.dz), '#e6efff', 1, 1, .5, -3); } },
-        weg() { weg(g); weg(sn.o); },
-      };
-    },
     // ── Pakjesregen: Vlok strooit vanaf een vliegende slee boven het plein ──
     pakjes(ids, f, tijd) {
       buiten(true, 1.4); const n = ids.length, g = new T.Group(); S.add(g); const vloer = grond(64, 40, 7, 4.4); vloer.material.color.set('#9fb0dc'); vloer.position.set(0, .02, -4); g.add(vloer); g.add(bos(26, (i) => ({ x: (i % 2 ? -1 : 1) * rnd(7.6, 19), z: rnd(-13, 1) }), [1, 2]).o); for (let i = 0; i < 12; i++) g.add(mesh(new T.SphereGeometry(rnd(1.4, 3), 18, 12).scale(1.6, .5, 1), mat('#94a6d4', { roughness: 1 }), -17 + i * 3.1, -.1, rnd(-14, -11)));
@@ -83,6 +68,7 @@ export function maakWerelden({ T, S, spat, spelers, vlok, sfeer, doe, binnen, lu
       };
     },
   };
+  Object.assign(MAAK, maakSpellen({ T, S, spat, spelers, vlok, sfeer, doe, buiten, grond, bos, vlokken, mesh, mat, groep, weg, vrij, klem, lerp, glad, rnd, den, vk, voeg, pak, PAK, goudpak }));
   MAAK.tuin = maakSpeeltuin({ T, S, spat, spelers, vlok, doe, buiten, grond, bos, vlokken, mesh, mat, groep, weg, vrij, klem, lerp, rnd });
   let nu = null; const binnenweer = () => { buiten(false); vlok.g.visible = true; vlok.vrij = 0; vlok.schaal = 1.32; vlok.kijk = .42; vlok.g.position.set(-6.6, .09, -1.2); vlok.doel.copy(vlok.g.position); };
   return {
