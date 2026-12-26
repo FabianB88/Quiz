@@ -265,9 +265,124 @@ DIEREN = {
  'draak': (draak, T('#4fae6a', '#6a2a8a', '#f3c5f0', 'rood', '#6a2a8a', '#f3bf45', vlek='#f2d06b', oog='#d8541f', brauw='#2c6e4d', staart='draak')),
  'muis': (muis, T('#b9b2bd', '#d9622b', '#ffe6bf', 'blauw', '#23407e', '#d9622b', oog='#33212b', muis=1, staart='dun')),
 }
+# ── De speciale tovenaars, vrij te spelen met winststerren. Eigen bestand: speciaal.glb (geef --speciaal mee).
+def meng(a, b, t): t = max(0, min(1, t)); return tuple(x+(y-x)*t for x, y in zip(hexk(a), hexk(b)))
+def panda(D):
+    h = Deel('hoofd', H); kop(h, D, (.43, .40, .385)); Z = '#24222a'
+    for s in (-1, 1): h.bol((s*.185, -.312, 1.255), (.135, .085, .155), Z, 20, Quaternion((0, 1, 0), s*-.5) @ Quaternion((0, 0, 1), s*.42))
+    h.bol((0, -.365, 1.115), (.145, .13, .10), '#ffffff', 22); h.bol((0, -.487, 1.165), (.06, .042, .042), '#17141a', 14, m=1); mond(h, -.487, 1.075, .065); oor(h, .335, 1.545, .125, .125, Z, '#3a3642', .4, punt=.05); ogen(h, D, .165, -.362, 1.265, .082); return h
+def elf(D):
+    h = Deel('hoofd', H); V = D['vacht']; kop(h, D, (.385, .365, .38)); rng = random.Random(5); K = D['vlek']
+    oor(h, .455, 1.27, .085, .20, V, '#e79a86', 1.12, y=.02, punt=1.4)
+    for i in range(46):
+        a = -.35+3.84*i/45; z = 1.38+.10*(i % 3); r = .40-.05*(i % 3); h.bol((r*cos(a), (r-.01)*sin(a)+.02, z), (.095, .085, .11), K, 9, Quaternion((0, 0, 1), a))
+    for x, z, q in ((-.24, 1.50, .5), (-.10, 1.545, .25), (.06, 1.55, -.2), (.21, 1.51, -.5)): h.bol((x, -.27, z), (.10, .06, .085), K, 12, Quaternion((0, 1, 0), q))
+    h.bol((0, -.385, 1.165), (.048, .05, .044), '#f0a08a', 14)
+    for s in (-1, 1):
+        h.bol((s*.235, -.295, 1.125), (.065, .02, .045), '#f58f80', 12)
+        for a, b in ((-.03, .012), (.02, .02), (0, -.02)): h.bol((s*.215+a, -.318, 1.145+b), .008, '#b86a48', 6)
+    mond(h, -.352, 1.045, .10, '#8a2f2a'); ogen(h, D, .15, -.322, 1.28, .094); return h
+def koek(D):
+    h = Deel('hoofd', H); V = D['vacht']; W = '#fff8ee'
+    kv = lambda p: meng(V, '#8a4c22', (p.x*p.x+p.z*p.z-.62)*2.1); h.bol((0, 0, 1.25), (.43, .27, .41), kv, 46)
+    n = 90; P = []   # golvend glazuur langs de rand
+    for i in range(n+1): a = 2*pi*i/n; r = .84+.055*sin(a*13); x, z = r*cos(a), r*sin(a); P.append((x*.43, -.27*math.sqrt(max(0, 1-x*x-z*z))-.012, 1.25+z*.41))
+    h.buis(P, .019, W, 8, m=1)
+    for i in range(3): h.buis([(.03+.055*cos(t*.7)*(1-t/15), -.262+.003*i, 1.50+.05*sin(t*.7)*(1-t/15)) for t in range(12)], .016, W, 7, m=1) if i == 0 else None
+    for s in (-1, 1): h.bol((s*.225, -.235, 1.125), (.062, .03, .046), '#ff8fa8', 14, m=1)
+    h.bol((0, -.285, 1.17), (.042, .035, .038), '#e0252f', 14, m=1); h.buis([(-.13, -.256, 1.105), (-.07, -.277, 1.055), (0, -.283, 1.04), (.07, -.277, 1.055), (.13, -.256, 1.105)], .016, W, 8, m=1); ogen(h, D, .155, -.236, 1.285, .088); return h
+def spook(D):
+    h = Deel('hoofd', H); V = D['vacht']; kv = lambda p: meng('#ffffff', V, .5-.7*p.z); h.bol((0, 0, 1.24), (.42, .39, .43), kv, 40, vorm=lambda q: (q.x*(1+.07*max(0, -q.z)), q.y, q.z))
+    for s in (-1, 1): h.bol((s*.255, -.305, 1.11), (.07, .025, .045), '#c8a4ff', 14)
+    h.bol((0, -.372, 1.065), (.062, .03, .075), '#34245c', 18, m=1); h.bol((0, -.392, 1.03), (.036, .02, .028), '#ff8fb4', 12, m=1); ogen(h, D, .15, -.345, 1.285, .102)
+    h.buis([(.0, .05, 1.63), (.03, .06, 1.76), (.12, .06, 1.83), (.19, .05, 1.77), (.15, .05, 1.71)], [.12, .08, .055, .035, .012], V, 14); return h
+def yeti(D):
+    h = Deel('hoofd', H); V = D['vacht']; kop(h, D, (.41, .37, .385)); rng = random.Random(8)
+    for i in range(250):
+        t = math.acos(1-2*(i+.5)/250); a = i*2.39996; q = Vector((sin(t)*cos(a), sin(t)*sin(a), cos(t)))
+        if (q.y < -.34 and abs(q.x) < .72 and -.62 < q.z < .52) or q.z < -.78: continue
+        p = Vector((q.x*.40, q.y*.37, 1.245+q.z*.385)); e = (q+Vector((0, .1, -.55+.5*max(0, q.z)))).normalized()*(.15+rng.random()*.07); h.buis([p-e*.15, p+e*.45, p+e], [.066, .05, .004], lambda v, c=(V, D['vlek'], '#eafaff')[i % 3]: hexk(c), 6)
+    h.bol((0, -.20, 1.20), (.335, .20, .29), '#4a78b0', 28); h.bol((0, -.385, 1.165), (.075, .05, .05), '#2b4a78', 14, m=1); h.bol((0, -.35, 1.05), (.15, .06, .055), '#5f90c8', 18); mond(h, -.408, 1.065, .10, '#1c2f52')
+    for s in (-1, 1): h.buis([(s*.075, -.40, 1.06), (s*.08, -.415, 1.125)], [.022, .004], '#ffffff', 8, m=1); h.buis([(s*.25, .0, 1.53), (s*.37, .02, 1.63), (s*.40, .0, 1.80)], [.075, .055, .006], '#f3e2b8', 12, m=1)
+    ogen(h, D, .15, -.355, 1.275, .09); return h
+def robot(D):
+    h = Deel('hoofd', H); V = D['vacht']; e = lambda c, k: math.copysign(abs(c)**k, c)
+    h.bol((0, 0, 1.25), (.37, .32, .33), V, 40, vorm=lambda q: (e(q.x, .52), e(q.y, .52), e(q.z, .6)), m=1); G = '#e9b64a'
+    for s in (-1, 1):
+        q = Quaternion((0, 1, 0), pi/2).to_matrix().to_4x4()
+        h.draai([(.0, -.05), (.115, -.05), (.125, -.03), (.125, .03), (.115, .05), (.0, .05)], G, 24, 1, Matrix.Translation((s*.405, 0, 1.25)) @ q); h.draai([(.0, -.075), (.05, -.075), (.05, .075), (.0, .075)], '#8a5a24', 16, 1, Matrix.Translation((s*.41, 0, 1.25)) @ q)
+        for i in range(8): a = 2*pi*i/8; h.bol((s*.405, .135*cos(a), 1.25+.135*sin(a)), (.04, .03, .03), G, 8, m=1)
+        h.draai([(.108, -.03), (.128, -.03), (.128, .03), (.108, .03), (.108, -.03)], G, 30, 1, Matrix.Translation((s*.16, -.318, 1.31)) @ Matrix.Rotation(pi/2, 4, 'X'))
+        for z in (1.02, 1.49): h.bol((s*.29, -.30, z), .022, G, 10, m=1)
+    h.bol((0, -.312, 1.095), (.17, .025, .062), '#3a2a22', 22, vorm=lambda q: (e(q.x, .4), q.y, e(q.z, .6)))
+    for i in range(6): h.buis([(-.125+.05*i, -.338, 1.045), (-.125+.05*i, -.338, 1.145)], .011, G, 7, m=1)
+    h.bol((0, -.34, 1.21), (.035, .03, .03), '#e0453a', 12, m=1); ogen(h, D, .16, -.318, 1.31, .09, '#dff9ff'); return h
+def feniks(D):
+    h = Deel('hoofd', H); kv = lambda p: meng('#ffc23a', '#e23318', .62+.75*p.z); h.bol((0, 0, 1.24), (.41, .38, .39), kv, 44)
+    for s in (-1, 1):
+        q = Vector((0, 0, 1)).rotation_difference(Vector((s*.3, -1, .05)).normalized()); h.bol((s*.165, -.29, 1.265), (.165, .185, .06), '#ffe59a', 22, q)
+        for i in range(5): a = .2+i*.34; P = Vector((s*.38, -.06+.05*i, 1.10+.11*i)); d = Vector((s*.75, .45, .55)).normalized()*(.20+.02*i); h.buis([P, P+d*.55, P+d+Vector((0, 0, .04))], [.065, .05, .004], lambda v, P=P, L=d.length: meng('#f0501c', '#ffd84a', (Vector(v)-P).length/L), 8, plat=.45)
+    h.bol((0, -.42, 1.14), (.062, .12, .078), '#f6b024', 18, vorm=lambda q: (q.x*(1-.55*max(0, -q.y)), q.y, q.z*(1-.3*max(0, -q.y))-.25*max(0, -q.y)**2), m=1); ogen(h, D, .165, -.342, 1.275, .102)
+    for i in range(9): a = -1.1+i*.275; h.bol((.35*sin(a), -.325*cos(a), .985), (.05, .03, .06), '#ffd04a' if i % 2 else '#f0641e', 8)
+    return h
+REGENBOOG = ['#ff5f7e', '#ff9d3c', '#ffd84a', '#5fd68a', '#4fb4ff', '#a27bff']
+def eenhoorn(D):
+    h = Deel('hoofd', H); kop(h, D, (.375, .375, .375)); h.bol((0, -.36, 1.105), (.178, .23, .14), '#ffe3ea', 26, vorm=lambda q: (q.x*(1+.12*max(0, -q.y)), q.y, q.z))
+    for s in (-1, 1): h.bol((s*.07, -.572, 1.135), (.022, .016, .026), '#d98a9c', 10); h.bol((s*.27, -.30, 1.15), (.055, .02, .038), '#ffb0c4', 12)
+    mond(h, -.565, 1.045, .075, '#b0596e'); oor(h, .265, 1.585, .095, .19, D['vacht'], '#ffb7cb', .25, y=.05); ogen(h, D, .16, -.32, 1.30, .10)
+    for s in (-1, 1): [h.buis([(s*(.225+.018*i), -.345+.02*i, 1.345-.022*i), (s*(.275+.022*i), -.375+.02*i, 1.375-.03*i)], [.010, .002], '#5a3a78', 6) for i in range(3)]
+    for i in range(34):   # manen in regenboogkleuren
+        t = i/33; a = -.42+t*2.5; c = Vector((0, .37*sin(a), 1.25+.37*cos(a))); z = (-1, 0, 1)[i % 3]; n = Vector((z*.6, sin(a), cos(a))).normalized(); p = c+Vector((z*.075, 0, 0)); d = Vector((z*.11+.05, .10+.06*t, -.07-.10*t)); h.buis([p-n*.03, p+n*.10, p+n*.12+d*.6, p+n*.06+d*1.25], [.06, .078, .06, .008], REGENBOOG[(i // 2) % 6], 9)
+    return h
+def sterrenhert(D):
+    h = Deel('hoofd', H); kv = lambda p: meng('#1a1f6e', '#6a3fd0', .35-.6*p.z+.25*p.x); h.bol((0, 0, 1.24), (.38, .37, .38), kv, 40); h.bol((0, -.34, 1.10), (.185, .23, .145), '#8f7bf0', 24); h.bol((0, -.555, 1.165), (.07, .055, .055), '#ffe37a', 16, m=2); mond(h, -.535, 1.035, .08, '#1a1450')
+    oor(h, .42, 1.40, .085, .175, '#3a35a8', '#b9a6ff', 1.2); ogen(h, D, .155, -.325, 1.30, .095); rng = random.Random(3); G = '#ffd75a'
+    for i in range(60):
+        t = math.acos(1-2*(i+.5)/60); a = i*2.39996; q = Vector((sin(t)*cos(a), sin(t)*sin(a), cos(t)))
+        if q.y < -.45 and q.z < .62 or q.z < -.7: continue
+        h.ster((q.x*.384, q.y*.374, 1.24+q.z*.384), .018+.022*rng.random(), '#fff3b8' if i % 3 else '#a8e4ff', q, .012, punten=4 if i % 2 else 5)
+    h.ster((0, -.352, 1.475), .075, '#fff0a0', (0, -1, .5), .03)
+    for s in (-1, 1):
+        A = [Vector((s*.14, .02, 1.55)), Vector((s*.27, .05, 1.76)), Vector((s*.45, .03, 1.93)), Vector((s*.52, -.03, 2.16)), Vector((s*.45, -.07, 2.36))]; h.buis(A, [.05, .044, .038, .028, .008], G, 10, m=2)
+        for b, d, L in ((1, (-s*.15, -.10, .9), .26), (2, (s*.85, -.05, .5), .25), (2, (-s*.25, -.05, .9), .24), (3, (s*.8, 0, .6), .20)): d = Vector(d).normalized()*L; h.buis([A[b], A[b]+d*.6, A[b]+d], [.034, .026, .006], G, 9, m=2); h.ster(A[b]+d*1.12, .055, '#fffbe0', (0, -1, 0), .025)
+        h.ster(A[4]+Vector((0, 0, .05)), .07, '#fffbe0', (0, -1, 0), .03)
+    return h
+def geen(D): return None
+def antenne(D):
+    p = Deel('hoed', (0, .0, 1.56)); G = '#e9b64a'; p.draai([(.0, 1.555), (.16, 1.555), (.15, 1.59), (.06, 1.62), (.03, 1.63), (.0, 1.63)], G, 24, 1); p.buis([(0, 0, 1.61), (.03, 0, 1.72), (-.03, 0, 1.79), (.03, 0, 1.86), (0, 0, 1.96)], .016, '#c9ccd6', 8, m=1); p.bol((0, 0, 2.02), .085, '#ff5a4a', 16, m=2); p.draai([(.05, 1.955), (.065, 1.965), (.05, 1.985)], G, 18, 1); return p
+def vlamkuif(D):
+    p = Deel('hoed', (0, .02, 1.55))
+    for x, y, L, k in ((0, -.10, .52, 0), (-.13, -.04, .42, -.35), (.13, -.04, .42, .35), (0, .10, .60, 0), (-.20, .08, .34, -.6), (.20, .08, .34, .6), (0, .24, .46, 0)):
+        b = Vector((x, y, 1.555-.35*(x*x+y*y))); P = [b+Vector((k*L*t*.9+.03*sin(t*6), .34*L*t*t, L*t)) for t in (0, .25, .5, .75, 1)]; p.buis(P, [.075, .098, .080, .045, .003], lambda v, b=b, L=L: meng('#ef3f16', '#ffe25a', (v[2]-b.z)/L), 10, plat=.6, m=2)
+    return p
+def hoorn(D):
+    p = Deel('hoed', (0, -.16, 1.56)); a = Vector((0, -.17, 1.55)); d = Vector((0, -.34, 1)).normalized(); L = .52; p.draai([(.082*(1-i/24)**.9*(1+.10*(i % 3 == 0))+.002, L*i/24) for i in range(25)], '#ffd45a', 20, 1, Matrix.Translation(a) @ Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4())
+    P = [a+d*(L*t/30)+Vector((cos(t*.95), sin(t*.95)*.94, sin(t*.95)*.3))*(.086*(1-t/30)**.9) for t in range(29)]; p.buis(P, [.013*(1-t/36) for t in range(29)], '#fff6d0', 7, m=1); return p
+def bijzondere_staart(D, soort):
+    t = Deel('staart', (0, .32, .32)); rng = random.Random(1)
+    if soort == 'vlam':
+        for i in range(9):
+            k = (i-4)/4; L = .95-.22*abs(k); P = [Vector((k*.10+k*.62*q*q, .30+.42*q, .26+L*q*(1.05-.12*q))) for q in (0, .2, .4, .6, .8, 1)]; t.buis(P, [.05, .07, .085, .085, .06, .006], lambda v, L=L: meng('#d82c14', '#ffd84a', (v[2]-.35)/L*1.1), 9, plat=.35); t.bol(P[4]+Vector((0, -.035, .02)), (.045, .022, .055), '#4fd0ff', 10, m=2)
+    if soort == 'regenboog':
+        for i in range(6): k = (i-2.5)*.055; t.buis([(k*.6, .30, .36), (k, .52, .42), (k*1.6, .66, .26), (k*2.1, .68, .08), (k*2.4+.03, .60, .03)], [.045, .06, .065, .05, .006], REGENBOOG[i], 9)
+    if soort == 'ster': t.bol((0, .42, .34), .11, '#6a4fe0', 14); t.ster((0, .55, .36), .13, '#fff0a0', (0, 1, .2), .04)
+    return t
+SPECIAAL = {
+ 'panda': (panda, T('#fbf9f4', '#1f7f6c', '#ffe7a8', 'rood', '#c8283a', '#f3bf45', 'krans', oog='#4a2c18', poot='#24222a', staart='bol')),
+ 'elf': (elf, T('#f5c7a2', '#1f8a3f', '#f7d14a', 'rood', '#1f8a3f', '#d3283a', vlek='#c9501f', oog='#2f9a52', brauw='#a03f18')),
+ 'koek': (koek, T('#c07a3e', '#b06c33', '#fff3df', 'groen', '#c8283a', 'bont', 'muts', oog='#4a2412', brauw='#fff8ee')),
+ 'spook': (spook, T('#cfdcff', '#dfe7ff', '#b79cff', 'paars', '#5b2f86', '#f3bf45', 'geen', oog='#6a3fd0', brauw='#8f9fd8', embleem=1)),
+ 'yeti': (yeti, T('#a9dcf2', '#2b4f9a', '#dff4ff', 'rood', '#2f62b8', 'bont', 'geen', vlek='#7fc0e4', oog='#e8a11e', brauw='#eafaff', poot='#5f90c8', staart='bol')),
+ 'robot': (robot, T('#d08c3c', '#3c5a78', '#ffd27a', 'blauw', '#c9ccd6', '#e9b64a', 'antenne', oog='#17b4d8', brauw='#8a5a24', poot='#e9b64a')),
+ 'feniks': (feniks, T('#f0561e', '#8f1d2c', '#ffcf4a', 'blauw', '#e23318', '#ffcf4a', 'vlam', oog='#c23a10', brauw='#a02410', poot='#f0641e', staart='vlam')),
+ 'eenhoorn': (eenhoorn, T('#fffafd', '#7f6fe0', '#ffe3f4', 'paars', '#ffd45a', '#ffffff', 'hoorn', oog='#7a45c8', brauw='#c9a8e8', staart='regenboog')),
+ 'sterrenhert': (sterrenhert, T('#4a3fc0', '#141a5c', '#ffd75a', 'blauw', '#ffd75a', '#ffffff', 'geen', oog='#ffb92e', brauw='#ffe9a0', staart='ster')),
+}
+BIJ = '--speciaal' in sys.argv
+if BIJ: DIEREN = SPECIAAL
 for i, (n, (f, D)) in enumerate(DIEREN.items()):
     delen = [lijf(D), f(D), arm(D, 1), arm(D, -1, True)]; delen.append(OOG)
-    delen.append({'punt': punthoed, 'muts': muts, 'krans': krans}[D['kap']](D)); s = staart(D, D.get('staart')); delen += [s] if s else []
+    delen.append({'punt': punthoed, 'muts': muts, 'krans': krans, 'geen': geen, 'antenne': antenne, 'vlam': vlamkuif, 'hoorn': hoorn}[D['kap']](D)); delen = [q for q in delen if q]; s = bijzondere_staart(D, D['staart']) if D.get('staart') in ('vlam', 'regenboog', 'ster') else staart(D, D.get('staart')); delen += [s] if s else []
     maak(n, delen)
 
 # Professor Vlok, de sneeuwpop die het spel leidt
@@ -292,7 +407,7 @@ def tak(z):
     for d in ((.09, -.02, .10), (.0, -.03, .13), (-.09, -.04, .07)): a.buis([P[3], Vector(P[3])+Vector((z*d[0], d[1], d[2]))], [.017, .006], K, 6)
     if z < 0: a.buis([(z*.74, -.10, 1.02), (z*.77, -.24, 1.24), (z*.82, -.42, 1.54)], [.024, .021, .012], '#4a2a1a', 8); a.ster((z*.825, -.435, 1.575), .085, '#fff0a0', (0, -1, .3), .03)
     return a
-maak('vlok', [b, h, OOG, tak(1), tak(-1), punthoed(dict(hoed='#4a2a7a', hoedband=GOUD), 1.80, .92)])
+if not BIJ: maak('vlok', [b, h, OOG, tak(1), tak(-1), punthoed(dict(hoed='#4a2a7a', hoedband=GOUD), 1.80, .92)])
 if '--bekijk' in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(UIT, 'figuren.blend'))
-bpy.ops.export_scene.gltf(filepath=os.path.join(UIT, 'figuren.glb'), export_format='GLB', export_apply=True, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_texcoords=False)
-print('KLAAR', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), 'vlakken', round(os.path.getsize(os.path.join(UIT, 'figuren.glb'))/1e6, 2), 'MB')
+bpy.ops.export_scene.gltf(filepath=os.path.join(UIT, 'speciaal.glb' if BIJ else 'figuren.glb'), export_format='GLB', export_apply=True, export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_texcoords=False)
+print('KLAAR', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), 'vlakken', round(os.path.getsize(os.path.join(UIT, 'speciaal.glb' if BIJ else 'figuren.glb'))/1e6, 2), 'MB')

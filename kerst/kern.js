@@ -9,6 +9,8 @@ const en = (L) => (L.length < 2 ? L[0] || '' : L.slice(0, -1).join(', ') + ' en 
 const PREFIX = 'sterrenburcht-fb88-';
 const KLEUREN = ['#c8283a', '#d98d1f', '#2f8a55', '#2f6fd6'], LETTERS = ['A', 'B', 'C', 'D'];
 const DIEREN = { vos: 'Vos', rendier: 'Rendier', uil: 'Uil', konijn: 'Konijn', draak: 'Draak', pinguin: 'Pinguïn', kat: 'Kat', egel: 'Egel', ijsbeer: 'IJsbeer', das: 'Das', wasbeer: 'Wasbeer', muis: 'Muis' };
+/// Speciale tovenaars: vrij te spelen met winststerren. [naam, prijs, geheim?]
+const SPECIAAL = { panda: ['Panda', 3], elf: ['Kerstelf', 3], koek: ['Peperkoekman', 5], spook: ['Spookje', 6], yeti: ['Yeti', 8], robot: ['Robot', 10], feniks: ['Feniks', 12], eenhoorn: ['Eenhoorn', 15], sterrenhert: ['Sterrenhert', 40, 1] };
 const SABOTAGE = {
   ijs: ['🧊', 'IJskluister', 'De antwoorden zijn bevroren: tik het ijs stuk', '#8fe6ff'],
   sneeuw: ['❄️', 'Sneeuwjacht', 'Je scherm sneeuwt dicht: veeg het schoon', '#eaf6ff'],
@@ -44,11 +46,16 @@ const TALENT = {
   koek: ['🍪', 'Troostkoek', 4, 'Sta je in de onderste helft? Dan geeft een fout antwoord toch 250 punten'],
   laars: ['🥾', 'Zevenmijlslaars', 9, 'Je begint in de finale een tree hoger'],
 };
-/// Garderobe: kleren voor de lol, zonder krachten. [plaatje, naam, prijs, plek]; per plek draag je er één.
+/// Garderobe: kleren voor de lol, zonder krachten. [plaatje, naam, prijs, plek, met winststerren?]; per plek draag je er één.
 const KLEDING = {
   muts: ['🎅', 'Kerstmuts', 1, 'hoofd'], gewei: ['🦌', 'Gewei', 2, 'hoofd'], pet: ['🚁', 'Draaipet', 2, 'hoofd'], kroon: ['👑', 'Kroontje', 4, 'hoofd'],
   snor: ['🥸', 'Deftige snor', 1, 'gezicht'], zonbril: ['🕶️', 'Zonnebril', 2, 'gezicht'], sterbril: ['🤩', 'Sterrenbril', 3, 'gezicht'],
   strik: ['🎀', 'Vlinderstrik', 1, 'hals'], lampjes: ['💡', 'Kerstlampjes', 3, 'hals'],
+  feest: ['🥳', 'Feesthoed', 1, 'hoofd'], piraat: ['🏴‍☠️', 'Piraat', 2, 'hoofd', 1], aureool: ['😇', 'Aureool', 3, 'hoofd', 1],
+  neus: ['🔴', 'Rode neus', 1, 'gezicht'], monocle: ['🧐', 'Monocle', 2, 'gezicht', 1],
+  bel: ['🔔', 'Rinkelbel', 2, 'hals'], medaille: ['🏅', 'Medaille', 3, 'hals', 1],
+  zuurstok: ['🍭', 'Zuurstok', 2, 'hand'], sterrenkring: ['💫', 'Sterrenkring', 6, 'sfeer', 1],
+  gitaar: ['🎸', 'Gitaar', 2, 'rug', 1], raket: ['🚀', 'Raketrugzak', 4, 'rug', 1], drakenvleugel: ['🐲', 'Drakenvleugels', 5, 'rug', 1],
   cape: ['🦸', 'Sterrencape', 2, 'rug'], ballonnen: ['🎈', 'Ballonnen', 3, 'rug'], vleugels: ['🧚', 'Elfenvleugels', 4, 'rug'],
 };
 /// Ook toverspullen hebben een plek. Wat je niet laat zien zit in je rugzak: de kracht werkt gewoon door.
@@ -56,7 +63,10 @@ const PLEK = { bezem: 'rug', jas: 'jas', amulet: 'hals', hoed: 'hoofd', staf: 'h
 /// Alles wat te zien is: per plek één ding. Een toverding waarover je niets gekozen hebt, is gewoon te zien.
 const draagt = (p) => { const A = p.aan || {}, U = {}; for (const k of p.talent || []) if (A[PLEK[k]] === undefined || A[PLEK[k]] === k) U[PLEK[k]] = k; for (const [w, k] of Object.entries(A)) if (KLEDING[k] && (p.kast || []).includes(k)) U[w] = k; return Object.values(U); };
 /// Kleren die een telefoon van een vorig spel meebrengt, nagekeken.
-const kastVan = (d) => { const kast = [...new Set(Array.isArray(d?.kast) ? d.kast : [])].filter((k) => typeof k === 'string' && Object.hasOwn(KLEDING, k)), aan = {}; for (const k of Object.values(d?.aan || {})) if (kast.includes(k)) aan[plekVan(k)] = k; return { kast, aan }; };
+const kastVan = (d) => { const kast = [...new Set(Array.isArray(d?.kast) ? d.kast : [])].filter((k) => typeof k === 'string' && Object.hasOwn(KLEDING, k)), aan = {}; for (const k of Object.values(d?.aan || {})) if (kast.includes(k)) aan[plekVan(k)] = k; const vrij = [...new Set(Array.isArray(d?.vrij) ? d.vrij : [])].filter((k) => typeof k === 'string' && Object.hasOwn(SPECIAAL, k)); return { kast, aan, vrij, win: Math.max(0, Math.min(9999, Math.round(+d?.win) || 0)) }; };
+/// Winststerren over: alles wat je ooit won, min wat je ermee kocht. Zo klopt het ook als je op twee laptops speelt.
+const sterren = (p) => Math.max(0, (p.win || 0) - (p.kast || []).reduce((n, k) => n + (KLEDING[k]?.[4] ? KLEDING[k][2] : 0), 0) - (p.vrij || []).reduce((n, k) => n + (SPECIAAL[k]?.[1] || 0), 0));
+const magDier = (p, k) => typeof k === 'string' && (Object.hasOwn(DIEREN, k) || (p?.vrij || []).includes(k));
 const isSpreuk = (k) => !!(SABOTAGE[k] || HULP[k]), prijs = (k) => (TALENT[k] ? TALENT[k][2] : SABOTAGE[k] ? 2 : 3), TAS_MAX = 3;
 /// Competitief: een goed antwoord begint op 1500 punten en zakt in twintig seconden naar 500.
 const waard = (ms, dur) => 500 + Math.round(100 * klem(1 - (ms - 800) / Math.min(dur, 20000))) * 10;
