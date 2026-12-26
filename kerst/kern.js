@@ -44,6 +44,19 @@ const TALENT = {
   koek: ['🍪', 'Troostkoek', 4, 'Sta je in de onderste helft? Dan geeft een fout antwoord toch 250 punten'],
   laars: ['🥾', 'Zevenmijlslaars', 9, 'Je begint in de finale een tree hoger'],
 };
+/// Garderobe: kleren voor de lol, zonder krachten. [plaatje, naam, prijs, plek]; per plek draag je er één.
+const KLEDING = {
+  muts: ['🎅', 'Kerstmuts', 1, 'hoofd'], gewei: ['🦌', 'Gewei', 2, 'hoofd'], pet: ['🚁', 'Draaipet', 2, 'hoofd'], kroon: ['👑', 'Kroontje', 4, 'hoofd'],
+  snor: ['🥸', 'Deftige snor', 1, 'gezicht'], zonbril: ['🕶️', 'Zonnebril', 2, 'gezicht'], sterbril: ['🤩', 'Sterrenbril', 3, 'gezicht'],
+  strik: ['🎀', 'Vlinderstrik', 1, 'hals'], lampjes: ['💡', 'Kerstlampjes', 3, 'hals'],
+  cape: ['🦸', 'Sterrencape', 2, 'rug'], ballonnen: ['🎈', 'Ballonnen', 3, 'rug'], vleugels: ['🧚', 'Elfenvleugels', 4, 'rug'],
+};
+/// Ook toverspullen hebben een plek. Wat je niet laat zien zit in je rugzak: de kracht werkt gewoon door.
+const PLEK = { bezem: 'rug', jas: 'jas', amulet: 'hals', hoed: 'hoofd', staf: 'hand', klaver: 'oor', beurs: 'heup', koek: 'zak', laars: 'voeten' }, plekVan = (k) => KLEDING[k]?.[3] || PLEK[k];
+/// Alles wat te zien is: per plek één ding. Een toverding waarover je niets gekozen hebt, is gewoon te zien.
+const draagt = (p) => { const A = p.aan || {}, U = {}; for (const k of p.talent || []) if (A[PLEK[k]] === undefined || A[PLEK[k]] === k) U[PLEK[k]] = k; for (const [w, k] of Object.entries(A)) if (KLEDING[k] && (p.kast || []).includes(k)) U[w] = k; return Object.values(U); };
+/// Kleren die een telefoon van een vorig spel meebrengt, nagekeken.
+const kastVan = (d) => { const kast = [...new Set(Array.isArray(d?.kast) ? d.kast : [])].filter((k) => typeof k === 'string' && Object.hasOwn(KLEDING, k)), aan = {}; for (const k of Object.values(d?.aan || {})) if (kast.includes(k)) aan[plekVan(k)] = k; return { kast, aan }; };
 const isSpreuk = (k) => !!(SABOTAGE[k] || HULP[k]), prijs = (k) => (TALENT[k] ? TALENT[k][2] : SABOTAGE[k] ? 2 : 3), TAS_MAX = 3;
 /// Competitief: een goed antwoord begint op 1500 punten en zakt in twintig seconden naar 500.
 const waard = (ms, dur) => 500 + Math.round(100 * klem(1 - (ms - 800) / Math.min(dur, 20000))) * 10;
