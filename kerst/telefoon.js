@@ -22,6 +22,7 @@ function telefoon(code0) {
   function ontvang(d) {
     if (!d || typeof d !== 'object') return; gezien = Date.now(); if (d.t === 'pong') return;
     if (d.t === 'jij') { binnen = true; extra = {}; if (d.id !== pid) { pid = d.id; la.leg('pid', pid); } naam = d.naam; la.leg('naam', naam); return; }
+    if (d.t === 'naam') { const e = $('#naamvak'); if (!e) return; if (d.fout) { $('.fout', e).textContent = d.fout; $('.knop', e).disabled = false; } else { Geluid.speel('klik'); e.remove(); } return; }
     if (d.t === 'wie') { wieBenJij(d.lijst); return; }
     if (d.t === 'elders') { elders = true; scherm(`<div class="kaart mid"><h2>Je speelt op een ander scherm</h2><p>Dit scherm doet nu niet meer mee.</p><button class="knop goud" id="hier">Hier verder spelen</button></div>`); $('#hier').onclick = begin; sleutel = ''; return; }
     if (d.t === 'weg') { stop(); binnen = false; nieuwId(); meedoen('Je bent uit het spel gehaald. Je kunt opnieuw meedoen.'); return; }
@@ -31,13 +32,20 @@ function telefoon(code0) {
   // ── Schermen ──
   const schoon = () => { opruim.forEach((f) => f()); opruim = []; $$('.laag').forEach((e) => e.remove()); };
   const kop = () => (B?.ik ? `<header><b>${esc(B.ik.naam)}</b><span class="mt">🪙 ${B.ik.munt}</span><span class="pt">${B.ik.pts}</span>${B.ik.wp == null ? '' : `<button id="koffie" class="${B.ik.wp ? 'aan' : ''}" aria-label="Pauze na deze ronde">☕</button>`}<button id="ikzelf" aria-label="Bekijk jezelf"><img src="beeld/${esc(B.ik.dier)}.webp" alt=""></button></header>` : '');
+  // Je naam aanpassen: los venster, zodat het blijft staan als het scherm eronder ververst.
+  function naamOpen() {
+    if ($('#naamvak') || !B?.ik) return; Geluid.speel('klik'); spiegelWeg(); const e = document.createElement('div'); e.id = 'naamvak';
+    e.innerHTML = `<form class="kaart mid"><h2>Hoe heet je?</h2><input id="nieuwenaam" value="${esc(B.ik.naam)}" maxlength="14" autocomplete="off" aria-label="Je naam"><p class="fout" role="alert"></p><button class="knop goud">Opslaan</button><button type="button" class="knop" id="naamweg">Annuleren</button></form>`;
+    document.body.append(e); const v = $('#nieuwenaam'); v.focus(); v.select(); $('#naamweg').onclick = () => e.remove();
+    $('form', e).onsubmit = (x) => { x.preventDefault(); const nm = v.value.trim(), f = $('.fout', e); if (!nm) { f.textContent = 'Vul een naam in.'; return v.focus(); } if (nm === B.ik.naam) return e.remove(); f.textContent = ''; const k = $('.knop', e); k.disabled = true; zend({ t: 'naam', naam: nm }); setTimeout(() => { if (e.isConnected && k.disabled) { k.disabled = false; f.textContent = 'Dat lukte niet. Probeer het nog eens.'; } }, 4000); };
+  }
   // Tik op je plaatje rechtsboven: jezelf in 3D, met alles wat je kocht.
   let spiegel = null; const spiegelWeg = () => { spiegel?.weg?.(); spiegel = null; $('#spiegel')?.remove(); };
   function spiegelOpen() {
-    if ($('#spiegel')) return spiegelWeg(); if (!B?.ik) return; Geluid.speel('klik'); const ik = B.ik, e = document.createElement('div'), tas = ik.tas || []; e.id = 'spiegel'; e.innerHTML = `<button class="sx" aria-label="Sluiten">×</button><h2>${esc(ik.naam)}</h2><p>${ik.pts} punten · 🪙 ${ik.munt}</p><div class="glas"><canvas></canvas><img src="beeld/${esc(ik.dier)}.webp" alt=""></div><p class="tip">Veeg om te draaien</p><div class="bezit">${(ik.talent || []).map((k) => `<div><i>${TALENT[k][0]}</i><span><b>${TALENT[k][1]}</b><small>${TALENT[k][3]}</small></span></div>`).join('')}${tas.map((k) => `<div class="krt"><i>${spreuk(k)[0]}</i><span><b>${spreuk(k)[1]}</b><small>${spreuk(k)[2]}</small></span></div>`).join('')}${(ik.talent || []).length + tas.length ? '' : '<p>Je hebt nog niets gekocht. Straks opent de toverwinkel!</p>'}</div>`; document.body.append(e); $('.sx', e).onclick = spiegelWeg;
+    if ($('#spiegel')) return spiegelWeg(); if (!B?.ik) return; Geluid.speel('klik'); const ik = B.ik, e = document.createElement('div'), tas = ik.tas || []; e.id = 'spiegel'; e.innerHTML = `<button class="sx" aria-label="Sluiten">×</button><h2>${esc(ik.naam)}</h2><button class="naamknop">✏️ Naam aanpassen</button><p>${ik.pts} punten · 🪙 ${ik.munt}</p><div class="glas"><canvas></canvas><img src="beeld/${esc(ik.dier)}.webp" alt=""></div><p class="tip">Veeg om te draaien</p><div class="bezit">${(ik.talent || []).map((k) => `<div><i>${TALENT[k][0]}</i><span><b>${TALENT[k][1]}</b><small>${TALENT[k][3]}</small></span></div>`).join('')}${tas.map((k) => `<div class="krt"><i>${spreuk(k)[0]}</i><span><b>${spreuk(k)[1]}</b><small>${spreuk(k)[2]}</small></span></div>`).join('')}${(ik.talent || []).length + tas.length ? '' : '<p>Je hebt nog niets gekocht. Straks opent de toverwinkel!</p>'}</div>`; document.body.append(e); $('.sx', e).onclick = spiegelWeg;
     const c = $('canvas', e); import('./pop.js').then((m) => m.toonPop(c, ik.dier, ik.talent || [])).then((p) => { if (!e.isConnected) return p.weg(); spiegel = p; e.classList.add('klaar'); }).catch((x) => console.warn('geen 3D op deze telefoon', x));
   }
-  document.addEventListener('click', (e) => { if (e.target.closest?.('#ikzelf')) spiegelOpen(); if (e.target.closest?.('#koffie')) { Geluid.speel('klik'); zend({ t: 'pauze' }); } });
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#ikzelf')) spiegelOpen(); if (e.target.closest?.('.naamknop')) naamOpen(); if (e.target.closest?.('#koffie')) { Geluid.speel('klik'); zend({ t: 'pauze' }); } });
   const breek = (t) => t.replace(/(Troost|Dubbel|Wervel|Spiegel|Letter|Sneeuw|Elfen|Kaars|Krimp|Runen|Pak|Halveer|Bliksem|Punten|Inhaal|Geluks|Tover|Winter|winter|tover|Zeven|mijls|Tol)(?=[a-zé]{3})/g, '$1\u00ad'); let winkelKeus = null;
   const scherm = (h, kl = '') => { schoon(); app.className = kl; app.innerHTML = kop() + `<main>${h}</main>`; scrollTo(0, 0); };
   function meedoen(fout) {
@@ -58,7 +66,7 @@ function telefoon(code0) {
   }
   function toon(b, over) { toonScherm(b, over); doenBalk(); }
   function toonScherm(b, over) {
-    const zelfde = b.k === sleutel; B = b; if (zelfde && BIJ[b.s]) { const h = $('header'); if (h) h.outerHTML = kop(); BIJ[b.s](b); return; } const eerst = !zelfde; sleutel = b.k; if ($('#spiegel') && ['deuren', 'kaarten', 'vraag', 'special', 'winkel', 'pauze'].includes(b.s)) spiegelWeg(); (SCHERM[b.s] || SCHERM.wacht)(b, over); if (eerst && b.geluid) Geluid.speel(b.geluid); if (eerst && b.tril && navigator.vibrate) try { navigator.vibrate(b.tril); } catch { /* mag niet */ }
+    const zelfde = b.k === sleutel; B = b; if (zelfde && BIJ[b.s]) { const h = $('header'); if (h) h.outerHTML = kop(); BIJ[b.s](b); return; } const eerst = !zelfde; sleutel = b.k; if ($('#spiegel') && ['deuren', 'kaarten', 'vraag', 'special', 'winkel', 'pauze'].includes(b.s)) spiegelWeg(); if (eerst && ['deuren', 'kaarten', 'vraag', 'special', 'winkel'].includes(b.s)) $('#naamvak')?.remove(); (SCHERM[b.s] || SCHERM.wacht)(b, over); if (eerst && b.geluid) Geluid.speel(b.geluid); if (eerst && b.tril && navigator.vibrate) try { navigator.vibrate(b.tril); } catch { /* mag niet */ }
   }
   const groot = (ic, t, u = '', x = '') => `<div class="kaart mid"><div class="ic">${ic}</div><h2>${t}</h2>${u ? `<p>${u}</p>` : ''}${x}</div>`;
   const SCHERM = {
@@ -77,7 +85,7 @@ function telefoon(code0) {
       }
       $('#trg').onclick = () => { Geluid.speel('klik'); zend({ t: 'terug', aan: B.terug ? 0 : 1 }); }; BIJ.pauze(b);
     },
-    lobby: (b) => { scherm(`<div class="kaart mid"><h2>Welkom, ${esc(b.ik.naam)}!</h2><p>Kies je tovenaar. Straks begint het spel op de laptop.</p><div class="dieren">${Object.entries(DIEREN).map(([k, t]) => `<button data-d="${k}" class="${k === b.ik.dier ? 'aan' : ''}" ${b.bezet.includes(k) && k !== b.ik.dier ? 'disabled' : ''}><img src="beeld/${k}.webp" alt="${t}"><small>${t}</small></button>`).join('')}</div></div>`); $$('.dieren button').forEach((k) => { k.onclick = () => { Geluid.speel('klik'); zend({ t: 'dier', d: k.dataset.d }); }; }); },
+    lobby: (b) => { scherm(`<div class="kaart mid"><h2>Welkom, ${esc(b.ik.naam)}!</h2><button class="naamknop">✏️ Naam aanpassen</button><p>Kies je tovenaar. Straks begint het spel op de laptop.</p><div class="dieren">${Object.entries(DIEREN).map(([k, t]) => `<button data-d="${k}" class="${k === b.ik.dier ? 'aan' : ''}" ${b.bezet.includes(k) && k !== b.ik.dier ? 'disabled' : ''}><img src="beeld/${k}.webp" alt="${t}"><small>${t}</small></button>`).join('')}</div></div>`); $$('.dieren button').forEach((k) => { k.onclick = () => { Geluid.speel('klik'); zend({ t: 'dier', d: k.dataset.d }); }; }); },
     deuren: (b) => { scherm(`<h2 class="vr">Welke deur gaat open?</h2><div class="keus deur">${b.cats.map((c, i) => `<button style="--k:${KLEUREN[i]}" data-i="${i}" class="${b.mijn === i ? 'aan' : ''}"><b>${LETTERS[i]}</b><span>${esc(c)}</span></button>`).join('')}</div><p class="op" id="op"></p>`); $$('.keus button').forEach((k) => { k.onclick = () => { Geluid.speel('klik'); zend({ t: 'stem', i: +k.dataset.i }); $$('.keus button').forEach((q) => q.classList.toggle('aan', q === k)); }; }); BIJ.deuren(b); },
     kaarten: (b) => {
       if (b.klaar) return SCHERM.wacht({ ic: '🪄', titel: 'Je spreuk is klaar', tekst: b.gekozen, wacht: b.wacht }); let gekozen = null;

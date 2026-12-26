@@ -17,7 +17,7 @@ function laptop() {
   function verbind() {
     if (!S.code) { S.code = nieuweCode(); bewaar(); } try { peer?.destroy(); } catch { /* al weg */ } const ik = peer = new Peer(PREFIX + S.code, { debug: 0 });
     ik.on('open', () => { if (ik !== peer) return; bezetN = 0; meld(''); if (S.fase === 'lobby') teken(); }); ik.on('connection', (l) => { l.on('data', (d) => { try { ontvang(l, d); } catch (e) { console.error(e); } }); l.on('close', () => { for (const id in lijnen) if (lijnen[id] === l) delete lijnen[id]; }); });
-    ik.on('error', (e) => { if (ik !== peer) return; if (e.type === 'unavailable-id') { if (++bezetN > 6) meld('De spelcode is nog bezet. Staat het spel ook open in een ander tabblad? Sluit dat dan.'); setTimeout(() => ik === peer && verbind(), 1500); } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { meld('Even geen internet. Het spel gaat vanzelf verder.'); setTimeout(() => ik === peer && !ik.open && verbind(), 3000); } });
+    ik.on('error', (e) => { if (ik !== peer) return; if (e.type === 'unavailable-id') { if (++bezetN > 3 && S.fase === 'lobby' && !lijst().length) { S.code = nieuweCode(); bezetN = 0; bewaar(); } else if (bezetN > 6) meld('De spelcode is nog bezet. Staat het spel ook open in een ander tabblad? Sluit dat dan.'); setTimeout(() => ik === peer && verbind(), 1500); } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { meld('Even geen internet. Het spel gaat vanzelf verder.'); setTimeout(() => ik === peer && !ik.open && verbind(), 3000); } });
   }
   setInterval(() => { if (!peer || peer.destroyed) return; if (peer.disconnected) try { peer.reconnect(); } catch { verbind(); } }, 4000); addEventListener('pagehide', () => { bewaar(); try { peer?.destroy(); } catch { /* */ } }); addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); addEventListener('online', () => { if (peer?.disconnected || peer?.destroyed) verbind(); });
   const meld = (t) => { melding = t; const m = $('#melding'); if (m) { m.textContent = t; m.hidden = !t; } };
@@ -34,6 +34,7 @@ function laptop() {
     }
     const id = Object.keys(lijnen).find((k) => lijnen[k] === l); if (!id || !P(id)) return; const wasUit = !aan(id); gezien[id] = nu(); if (wasUit) chips();
     if (d.t === 'hb') { if (d.n !== laatst[id]?.n) duw(id, true); else l.send({ t: 'pong' }); return; }
+    if (d.t === 'naam') { const nm = String(d.naam || '').trim().slice(0, 14); if (!nm) return; if (lijst().some((p) => p.id !== id && (S.fase !== 'lobby' || aan(p.id)) && p.naam.toLowerCase() === nm.toLowerCase())) { l.send({ t: 'naam', fout: 'Zo heet al iemand. Kies een andere naam.' }); return; } P(id).naam = nm; bewaar(); l.send({ t: 'jij', id, naam: nm }); l.send({ t: 'naam' }); if (S.fase === 'lobby') teken(); iedereen(); return; }
     if (d.t === 'pauze') { vraagPauze(id); return; }
     if (S.fase === 'pauze') {
       if (d.t === 'tuin') { if (d.a) sf('miniEv', id, d.a === 'gooi' ? 'gooi' : 'spring'); else sf('miniZet', id, { x: klem(+d.x || 0, -1, 1), y: klem(+d.y || 0, -1, 1) }); return; }
